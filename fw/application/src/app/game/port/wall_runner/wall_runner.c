@@ -11,7 +11,7 @@
 #include "wall_runner.h"
 
 #include "app_timer.h"
-#include "driver.h"
+#include "../common/driver.h"
 #include "mui_core.h"
 #include "nrf_delay.h"
 #include "nrf_pwr_mgmt.h"
@@ -32,7 +32,7 @@
 #define JUMP_FRAMES 9
 #define FRAME_MS 33
 
-#define FX(v) ((int32_t)(v) << 8)
+#define FX(v) ((int32_t)(v) * 256)
 #define UNFX(v) ((int16_t)((v) >> 8))
 
 #define MAX_SPIKES 6
