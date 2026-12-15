@@ -1,0 +1,37 @@
+#ifndef UI_ICONS_H
+#define UI_ICONS_H
+#include <stdint.h>
+
+typedef enum {
+    UI_ICON_GAME,
+    UI_ICON_REMOTE,
+    UI_ICON_NFC,
+    UI_ICON_RADAR,
+    UI_ICON_SETTINGS,
+    UI_ICON_MUSIC,
+    UI_ICON_CAMERA,
+    UI_ICON_REELS,
+    UI_ICON_SLIDES,
+    UI_ICON_LAPTOP,
+    UI_ICON_KEYBOARD,
+    UI_ICON_BLUETOOTH,
+    UI_ICON_BACK,
+    UI_ICON_INVADERS,
+    UI_ICON_ARKANOID,
+    UI_ICON_LANDER,
+    UI_ICON_TETRIS,
+    UI_ICON_RUNNER,
+    UI_ICON_LINK,
+    UI_ICON_WIFI,
+    UI_ICON_CONTACT,
+    UI_ICON_TEXT,
+    UI_ICON_STAR,
+    UI_ICON_OFF,
+    UI_ICON_PLAY,
+    UI_ICON_PAUSE,
+    UI_ICON_COUNT
+} ui_icon_t;
+
+extern const uint8_t ui_icons[UI_ICON_COUNT][32];
+
+#endif

@@ -13,7 +13,10 @@ typedef enum {
     MINI_APP_ID_BLE = 6,
     MINI_APP_ID_SETTINGS = 7,
     MINI_APP_ID_CHAMELEON = 8,
-    MINI_APP_ID_GAME = 9
+    MINI_APP_ID_GAME = 9,
+    MINI_APP_ID_REMOTE = 10,
+    MINI_APP_ID_NFC_MAGIC = 11,
+    MINI_APP_ID_RADAR = 12
 
 } mini_app_id_t;
 

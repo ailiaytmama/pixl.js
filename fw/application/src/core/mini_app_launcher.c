@@ -5,7 +5,6 @@
 #include "nrf_log_ctrl.h"
 #include "settings.h"
 #include "nrf_power.h"
-#include "tag_helper.h"
 
 mini_app_launcher_t *mini_app_launcher() {
     static mini_app_launcher_t launcher;
@@ -85,9 +84,8 @@ void mini_app_launcher_init(mini_app_launcher_t *p_launcher, uint32_t wakeup_rea
     
     NRF_LOG_INFO("wakeup reason: %d", wakeup_reason);
 
-    if( (wakeup_reason & NRF_POWER_RESETREAS_NFC_MASK) && tag_helper_valid_default_slot()){
-        mini_app_launcher_run_with_retain_data(p_launcher, MINI_APP_ID_CHAMELEON, NULL);
-    }else if (p_cache->enabled == 1 && p_settings->hibernate_enabled == 1) {
+    if (p_cache->enabled == 1 && p_settings->hibernate_enabled == 1 &&
+        mini_app_registry_find_by_id(p_cache->id) != NULL) {
         mini_app_launcher_run_with_retain_data(p_launcher, p_cache->id, p_cache->retain_data);
     } else {
         mini_app_launcher_run_with_retain_data(p_launcher, MINI_APP_ID_DESKTOP, NULL);

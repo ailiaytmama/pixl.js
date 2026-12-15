@@ -183,18 +183,11 @@ SRC_FILES += \
   $(PROJ_DIR)/mod/bsp_btn.c \
   $(PROJ_DIR)/mod/settings.c \
   $(PROJ_DIR)/mod/cache.c \
-  $(PROJ_DIR)/mod/ble/ble_main.c \
-  $(PROJ_DIR)/mod/ble/ble_df_driver.c \
-  $(PROJ_DIR)/mod/ble/ble_amiibolink.c \
   $(PROJ_DIR)/mod/cwalk2.c \
   $(PROJ_DIR)/mod/vfs/vfs.c \
   $(PROJ_DIR)/mod/vfs/vfs_meta.c \
   $(PROJ_DIR)/mod/vfs/vfs_driver_spiffs.c \
   $(PROJ_DIR)/mod/vfs/vfs_driver_lfs.c \
-  $(PROJ_DIR)/mod/df/df_core.c \
-  $(PROJ_DIR)/mod/df/df_proto_info.c \
-  $(PROJ_DIR)/mod/df/df_proto_vfs.c \
-  $(PROJ_DIR)/mod/df/df_core.c \
   $(PROJ_DIR)/mui/mui_view.c \
   $(PROJ_DIR)/mui/mui_view_port.c \
   $(PROJ_DIR)/mui/mui_view_dispatcher.c \
@@ -223,10 +216,6 @@ SRC_FILES += \
   $(PROJ_DIR)/core/mini_app_data.c \
   $(PROJ_DIR)/app/status_bar/app_status_bar.c \
   $(PROJ_DIR)/app/status_bar/view/status_bar_view.c \
-  $(PROJ_DIR)/app/ble/app_ble.c \
-  $(PROJ_DIR)/app/ble/view/ble_status_view.c \
-  $(PROJ_DIR)/app/ble/scene/ble_scene.c \
-  $(PROJ_DIR)/app/ble/scene/ble_scene_connect_start.c \
   $(PROJ_DIR)/app/player/app_player.c \
   $(PROJ_DIR)/app/player/view/player_view.c \
   $(PROJ_DIR)/app/player/scene/player_scene.c \
@@ -242,13 +231,32 @@ SRC_FILES += \
   $(PROJ_DIR)/app/game/port/tiny_invaders/tiny_invaders.c \
   $(PROJ_DIR)/app/game/port/tiny_arkanoid/tiny_arkanoid.c \
   $(PROJ_DIR)/app/game/port/tiny_tris/tiny_tris.c \
-  $(PROJ_DIR)/app/amiibolink/app_amiibolink.c \
-  $(PROJ_DIR)/app/amiibolink/view/amiibolink_view.c \
-  $(PROJ_DIR)/app/amiibolink/scene/amiibolink_scene.c \
-  $(PROJ_DIR)/app/amiibolink/scene/amiibolink_scene_main.c \
-  $(PROJ_DIR)/app/amiibolink/scene/amiibolink_scene_menu.c \
-  $(PROJ_DIR)/app/amiibolink/scene/amiibolink_scene_menu_mode.c \
-  $(PROJ_DIR)/app/amiibolink/scene/amiibolink_scene_menu_ver.c \
+  $(PROJ_DIR)/app/common/card_list_view.c \
+  $(PROJ_DIR)/app/common/ui_icons.c \
+  $(PROJ_DIR)/app/game/port/wall_runner/wall_runner.c \
+  $(PROJ_DIR)/app/remote/app_remote.c \
+  $(PROJ_DIR)/mod/hid/ble_remote.c \
+  $(PROJ_DIR)/app/nfc_magic/app_nfc_magic.c \
+  $(PROJ_DIR)/app/nfc_magic/ndef_tag.c \
+  $(PROJ_DIR)/app/radar/app_radar.c \
+  $(PROJ_DIR)/app/radar/radio_raw.c \
+  $(SDK_ROOT)/components/ble/ble_services/ble_hids/ble_hids.c \
+  $(SDK_ROOT)/components/ble/peer_manager/auth_status_tracker.c \
+  $(SDK_ROOT)/components/ble/peer_manager/gatt_cache_manager.c \
+  $(SDK_ROOT)/components/ble/peer_manager/gatts_cache_manager.c \
+  $(SDK_ROOT)/components/ble/peer_manager/id_manager.c \
+  $(SDK_ROOT)/components/ble/peer_manager/peer_data_storage.c \
+  $(SDK_ROOT)/components/ble/peer_manager/peer_database.c \
+  $(SDK_ROOT)/components/ble/peer_manager/peer_id.c \
+  $(SDK_ROOT)/components/ble/peer_manager/peer_manager.c \
+  $(SDK_ROOT)/components/ble/peer_manager/peer_manager_handler.c \
+  $(SDK_ROOT)/components/ble/peer_manager/pm_buffer.c \
+  $(SDK_ROOT)/components/ble/peer_manager/security_dispatcher.c \
+  $(SDK_ROOT)/components/ble/peer_manager/security_manager.c \
+  $(SDK_ROOT)/components/libraries/fds/fds.c \
+  $(SDK_ROOT)/components/libraries/fstorage/nrf_fstorage.c \
+  $(SDK_ROOT)/components/libraries/fstorage/nrf_fstorage_sd.c \
+  $(SDK_ROOT)/components/libraries/crc16/crc16.c \
   $(PROJ_DIR)/app/amiidb/app_amiidb.c \
   $(PROJ_DIR)/app/amiidb/scene/amiidb_scene.c \
   $(PROJ_DIR)/app/amiidb/scene/amiidb_scene_main.c \
@@ -577,6 +585,12 @@ INC_FOLDERS += \
   $(PROJ_DIR)/app/game/port/tiny_invaders \
   $(PROJ_DIR)/app/game/port/tiny_arkanoid \
   $(PROJ_DIR)/app/game/port/tiny_tris \
+  $(PROJ_DIR)/app/common \
+  $(PROJ_DIR)/app/remote \
+  $(PROJ_DIR)/app/nfc_magic \
+  $(PROJ_DIR)/app/radar \
+  $(PROJ_DIR)/mod/hid \
+  $(PROJ_DIR)/app/game/port/wall_runner \
   $(PROJ_DIR)/app/amiibolink \
   $(PROJ_DIR)/app/amiibolink/view \
   $(PROJ_DIR)/app/amiibolink/scene \
@@ -621,6 +635,11 @@ endif
 # C flags common to all targets
 CFLAGS += $(OPT)
 CFLAGS += -DAPP_TIMER_V2
+# --- кастомная прошивка: пульт (HID + сопряжение) ---
+CFLAGS += -DPEER_MANAGER_ENABLED=1
+CFLAGS += -DBLE_HIDS_ENABLED=1
+CFLAGS += -DPM_CENTRAL_ENABLED=0
+CFLAGS += -DFDS_VIRTUAL_PAGES=2
 CFLAGS += -DAPP_TIMER_V2_RTC1_ENABLED
 #CFLAGS += -DBOARD_PCA10040
 CFLAGS += -DBOARD_CUSTOM

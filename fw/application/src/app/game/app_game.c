@@ -21,17 +21,17 @@ void app_game_on_run(mini_app_inst_t *p_app_inst) {
     p_app_handle->p_view_dispatcher = mui_view_dispatcher_create();
     p_app_handle->p_game_view = game_view_create();
     p_app_handle->p_scene_dispatcher = mui_scene_dispatcher_create();
-    p_app_handle->p_list_view = mui_list_view_create();
-    mui_list_view_set_user_data(p_app_handle->p_list_view, p_app_handle);
+    p_app_handle->p_list_view = card_list_view_create();
+    card_list_view_set_user_data(p_app_handle->p_list_view, p_app_handle);
     game_view_set_user_data(p_app_handle->p_game_view, p_app_handle);
 
     mui_view_dispatcher_add_view(p_app_handle->p_view_dispatcher, GAME_VIEW_ID_GAME,
                                  game_view_get_view(p_app_handle->p_game_view));
 
     mui_view_dispatcher_add_view(p_app_handle->p_view_dispatcher, GAME_VIEW_ID_LIST,
-                                 mui_list_view_get_view(p_app_handle->p_list_view));
+                                 card_list_view_get_view(p_app_handle->p_list_view));
 
-    mui_view_dispatcher_attach(p_app_handle->p_view_dispatcher, MUI_LAYER_FULLSCREEN);
+    mui_view_dispatcher_attach(p_app_handle->p_view_dispatcher, MUI_LAYER_WINDOW);
 
     mui_scene_dispatcher_set_user_data(p_app_handle->p_scene_dispatcher, p_app_handle);
     mui_scene_dispatcher_set_scene_defines(p_app_handle->p_scene_dispatcher, game_scene_defines, GAME_SCENE_MAX);
@@ -42,9 +42,9 @@ void app_game_on_run(mini_app_inst_t *p_app_inst) {
 void app_game_on_kill(mini_app_inst_t *p_app_inst) {
     app_game_t *p_app_handle = p_app_inst->p_handle;
 
-    mui_view_dispatcher_detach(p_app_handle->p_view_dispatcher, MUI_LAYER_FULLSCREEN);
+    mui_view_dispatcher_detach(p_app_handle->p_view_dispatcher, MUI_LAYER_WINDOW);
     mui_view_dispatcher_free(p_app_handle->p_view_dispatcher);
-    mui_list_view_free(p_app_handle->p_list_view);
+    card_list_view_free(p_app_handle->p_list_view);
     game_view_free(p_app_handle->p_game_view);
     mui_scene_dispatcher_free(p_app_handle->p_scene_dispatcher);
 

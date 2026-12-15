@@ -75,7 +75,6 @@
 #include "ntag_store.h"
 
 #include "bat.h"
-#include "ble_main.h"
 
 #include "nrf_sdh.h"
 
@@ -84,7 +83,6 @@
 
 #include "nrf_pwr_mgmt.h"
 
-#include "amiibo_helper.h"
 
 #include "mini_app_launcher.h"
 #include "mui_include.h"
@@ -92,7 +90,7 @@
 #include "hal_spi_bus.h"
 #include "hal_spi_flash.h"
 
-#include "tag_helper.h"
+#include "app_nfc_magic.h"
 
 #include "cache.h"
 #include "i18n/language.h"
@@ -197,13 +195,8 @@ static uint32_t check_wakeup_src(void) {
     uint32_t rr = nrf_power_resetreas_get();
     NRF_LOG_INFO("nrf_power_resetreas_get: 0x%04x", rr);
 
-    // 如果卡模拟器设置了默认卡，这里就不开启模拟NTAG
-    if (tag_helper_valid_default_slot() && (rr & NRF_POWER_RESETREAS_NFC_MASK)) {
-        tag_emulation_init();
-        hal_nfc_set_nrfx_irq_enable(true);
-        tag_emulation_sense_run();
-    } else {
-
+    // Кастомная прошивка: эмулятор метки работает только для «NFC-магии» (NDEF)
+    {
         extern const ntag_t default_ntag215;
         ret_code_t err_code = ntag_emu_init(&default_ntag215);
         APP_ERROR_CHECK(err_code);
@@ -214,6 +207,8 @@ static uint32_t check_wakeup_src(void) {
         } else {
             cache_clean();
         }
+        // если в эмуляторе амибо-метка — заменить на пустую NDEF-метку
+        nfc_magic_boot_default();
     }
 
     if (rr == 0) {
@@ -282,8 +277,6 @@ int main(void) {
 
     settings_data_t *p_settings = settings_get_data();
     nrf_pwr_mgmt_set_timeout(p_settings->sleep_timeout_sec);
-
-    amiibo_helper_try_load_amiibo_keys_from_vfs();
 
     NRF_LOG_DEBUG("init done");
 
