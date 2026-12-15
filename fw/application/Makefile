@@ -234,6 +234,7 @@ SRC_FILES += \
   $(PROJ_DIR)/app/common/card_list_view.c \
   $(PROJ_DIR)/app/common/ui_icons.c \
   $(PROJ_DIR)/app/game/port/wall_runner/wall_runner.c \
+  $(PROJ_DIR)/app/game/port/wall_runner/wr_sprites.c \
   $(PROJ_DIR)/app/remote/app_remote.c \
   $(PROJ_DIR)/mod/hid/ble_remote.c \
   $(PROJ_DIR)/app/nfc_magic/app_nfc_magic.c \
