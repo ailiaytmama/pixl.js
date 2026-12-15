@@ -34,6 +34,7 @@ static const desktop_entry_t m_entries[] = {
     {MINI_APP_ID_REMOTE, UI_ICON_REMOTE, "Пульт"},
     {MINI_APP_ID_GAME, UI_ICON_GAME, "Игры"},
     {MINI_APP_ID_NFC_MAGIC, UI_ICON_NFC, "NFC-магия"},
+    {MINI_APP_ID_LINK, UI_ICON_LINK, "Связь с сайтом"},
     {MINI_APP_ID_RADAR, UI_ICON_RADAR, "Радар"},
     {MINI_APP_ID_DRAW, UI_ICON_BRUSH, "Рисовалка"},
     {MINI_APP_ID_THERMO, UI_ICON_THERMO, "Термометр"},

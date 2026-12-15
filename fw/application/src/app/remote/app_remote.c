@@ -28,6 +28,7 @@
 
 #include "ble_remote.h"
 #include "remote_config.h"
+#include "link_store.h"
 
 typedef enum {
     REMOTE_VIEW_MENU,
@@ -98,6 +99,8 @@ typedef struct {
     /* последнее действие для анимации */
     uint8_t flash_ticks;
     const char *last_action;
+
+    link_cfg_t *cfg; /* фразы, присланные с сайта */
 } app_remote_t;
 
 static app_remote_t *m_app = NULL;
@@ -437,7 +440,15 @@ static void sublist_fill(app_remote_t *app) {
     card_list_view_t *l = app->p_sublist;
     card_list_view_clear(l);
     if (app->sublist_is_typer) {
-        for (uint32_t i = 0; i < PHRASE_COUNT && i < CARD_LIST_MAX_ITEMS - 1; i++) {
+        if (!app->cfg) {
+            app->cfg = link_store_load();
+        }
+        if (app->cfg) {
+            for (uint8_t i = 0; i < app->cfg->n_phrases && l->count < CARD_LIST_MAX_ITEMS - 1; i++) {
+                card_list_view_add(l, UI_ICON_KEYBOARD, app->cfg->phrases[i].title, NULL, 0x40 + i);
+            }
+        }
+        for (uint32_t i = 0; i < PHRASE_COUNT && l->count < CARD_LIST_MAX_ITEMS - 1; i++) {
             card_list_view_add(l, UI_ICON_TEXT, m_phrases[i].title, NULL, i);
         }
         card_list_view_add(l, UI_ICON_BACK, "Назад", "RU", 0xFF);
@@ -468,7 +479,10 @@ static void sublist_on_event(card_list_event_t event, card_list_view_t *p_list) 
     }
 
     if (app->sublist_is_typer) {
-        if (data < PHRASE_COUNT) {
+        if (data >= 0x40 && data < 0x40 + LINK_MAX_PHRASES && app->cfg) {
+            ble_remote_type_ru(app->cfg->phrases[data - 0x40].text);
+            card_list_view_set_hint(p_list, card_list_view_get_focus(p_list), "ок!");
+        } else if (data < PHRASE_COUNT) {
             ble_remote_type_ru(m_phrases[data].text);
             card_list_view_set_hint(p_list, card_list_view_get_focus(p_list), "ок!");
         }
@@ -681,6 +695,7 @@ static void app_remote_on_kill(mini_app_inst_t *p_app_inst) {
     card_list_view_free(app->p_menu);
     card_list_view_free(app->p_sublist);
     mui_view_free(app->p_mode_view);
+    link_store_free(app->cfg);
 
     mui_mem_free(app);
     p_app_inst->p_handle = NULL;

@@ -12,4 +12,13 @@ void nfc_magic_boot_default(void);
 #include <stdbool.h>
 bool nfc_magic_set_url(const char *title, const char *url);
 
+/* Режим «Связь с сайтом»: метка = ссылка на сайт-пульт, сайт может в неё записывать.
+ * cb вызывается (в главном цикле) с данными метки после записи. */
+#include <stdint.h>
+typedef void (*nfc_magic_write_cb_t)(const uint8_t *tag_data);
+bool nfc_magic_set_link(nfc_magic_write_cb_t cb);
+void nfc_magic_link_done(void);
+uint8_t nfc_magic_current(void);
+bool nfc_magic_restore(uint8_t index);
+
 #endif

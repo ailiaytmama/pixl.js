@@ -18,7 +18,8 @@ typedef enum {
     MINI_APP_ID_NFC_MAGIC = 11,
     MINI_APP_ID_RADAR = 12,
     MINI_APP_ID_THERMO = 13,
-    MINI_APP_ID_DRAW = 14
+    MINI_APP_ID_DRAW = 14,
+    MINI_APP_ID_LINK = 15
 
 } mini_app_id_t;
 

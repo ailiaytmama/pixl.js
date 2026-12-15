@@ -20,6 +20,7 @@
 #include "ntag_emu.h"
 #include "utils2.h"
 
+#include "link_store.h"
 #include "ndef_tag.h"
 #include "nfc_cards_config.h"
 
@@ -54,6 +55,9 @@ static const ndef_card_t m_roulette[] = {NFC_ROULETTE};
 
 #define INDEX_ROULETTE 0xFD
 #define INDEX_CUSTOM 0xFC
+#define INDEX_LINK 0xFB
+#define INDEX_USER0 0x80 /* 0x80.. — карточки, присланные с сайта */
+#define ITEM_USER0 0xE0
 
 /* своя ссылка (например, рисунок) */
 static char m_custom_url[300];
@@ -70,6 +74,7 @@ typedef struct {
     uint8_t wave;       /* кадр анимации волн */
     uint8_t read_flash; /* вспышка «Считано!» */
     bool build_error;
+    link_cfg_t *cfg;    /* карточки, присланные с сайта */
 } app_nfcm_t;
 
 static app_nfcm_t *m_app = NULL;
@@ -109,7 +114,7 @@ static uint8_t current_index(void) {
     return 0xFF;
 }
 
-static bool build_and_set(const ndef_card_t *card, uint8_t index, uint8_t extra) {
+static bool build_and_set_rw(const ndef_card_t *card, uint8_t index, uint8_t extra, bool writable) {
     ntag_t *tag = ntag_emu_get_current_tag();
     uint8_t uid[7];
     uint8_t dev[8];
@@ -121,13 +126,17 @@ static bool build_and_set(const ndef_card_t *card, uint8_t index, uint8_t extra)
         return false;
     }
     tag->type = NTAG_215;
-    tag->read_only = true;
+    tag->read_only = !writable;
     memset(tag->notes, 0, sizeof(tag->notes));
     memcpy(tag->notes, MARKER, MARKER_LEN);
     tag->notes[MARKER_LEN] = index;
     tag->notes[MARKER_LEN + 1] = extra;
     ntag_emu_set_tag(tag);
     return true;
+}
+
+static bool build_and_set(const ndef_card_t *card, uint8_t index, uint8_t extra) {
+    return build_and_set_rw(card, index, extra, false);
 }
 
 static bool activate(uint8_t index) {
@@ -163,6 +172,37 @@ bool nfc_magic_set_url(const char *title, const char *url) {
 
 static void nfcm_on_tag_event(ntag_event_type_t type, void *context, ntag_t *tag);
 
+/* ---------- API для «Связи» и присланных карточек ---------- */
+
+static nfc_magic_write_cb_t m_write_cb = NULL;
+
+uint8_t nfc_magic_current(void) { return current_index(); }
+
+bool nfc_magic_restore(uint8_t index) {
+    if (index == INDEX_ROULETTE) return roulette_next();
+    if (index < CARD_COUNT || index == INDEX_EMPTY) return activate(index);
+    if (index >= INDEX_USER0 && index < INDEX_USER0 + LINK_MAX_CARDS) {
+        link_cfg_t *cfg = link_store_load();
+        bool ok = false;
+        uint8_t i = (uint8_t)(index - INDEX_USER0);
+        if (cfg && i < cfg->n_cards) {
+            ndef_card_t card = {(ndef_card_type_t)cfg->cards[i].type, cfg->cards[i].title, cfg->cards[i].a, cfg->cards[i].b};
+            ok = build_and_set(&card, index, 0);
+        }
+        link_store_free(cfg);
+        if (ok) return true;
+    }
+    return activate(INDEX_EMPTY);
+}
+
+bool nfc_magic_set_link(nfc_magic_write_cb_t cb) {
+    m_write_cb = cb;
+    ndef_card_t card = {NDEF_CARD_URL, "Связь", NFC_PAGES_BASE "p.html", NULL};
+    return build_and_set_rw(&card, INDEX_LINK, 0, true); /* метку можно перезаписать с сайта */
+}
+
+void nfc_magic_link_done(void) { m_write_cb = NULL; }
+
 void nfc_magic_boot_default(void) {
     if (current_index() == 0xFF) {
         /* осталась амибо-метка от старой прошивки — затираем пустой NDEF-меткой */
@@ -178,6 +218,9 @@ static void nfcm_on_tag_event(ntag_event_type_t type, void *context, ntag_t *tag
     if (type == NTAG_EVENT_TYPE_READ && current_index() == INDEX_ROULETTE) {
         roulette_next(); /* следующий телефон получит другое */
     }
+    if (type == NTAG_EVENT_TYPE_WRITTEN && current_index() == INDEX_LINK && m_write_cb) {
+        m_write_cb(tag->data); /* сайт что-то записал — разбираем */
+    }
     if (m_app && type == NTAG_EVENT_TYPE_READ) {
         m_app->reads++;
         m_app->read_flash = 8;
@@ -192,6 +235,12 @@ static void list_fill(app_nfcm_t *app) {
     card_list_view_clear(l);
     for (uint8_t i = 0; i < CARD_COUNT && i < CARD_LIST_MAX_ITEMS - 3; i++) {
         card_list_view_add(l, card_icon(m_cards[i].type), m_cards[i].title, (i == cur) ? "вкл" : NULL, i);
+    }
+    if (app->cfg) {
+        for (uint8_t i = 0; i < app->cfg->n_cards && l->count < CARD_LIST_MAX_ITEMS - 3; i++) {
+            card_list_view_add(l, card_icon((ndef_card_type_t)app->cfg->cards[i].type), app->cfg->cards[i].title,
+                               (cur == INDEX_USER0 + i) ? "вкл" : NULL, ITEM_USER0 + i);
+        }
     }
     card_list_view_add(l, UI_ICON_STAR, "Рулетка", (cur == INDEX_ROULETTE) ? "вкл" : NULL, ITEM_ROULETTE);
     card_list_view_add(l, UI_ICON_OFF, "Выключить", (cur == INDEX_EMPTY) ? "вкл" : NULL, ITEM_OFF);
@@ -210,14 +259,21 @@ static void list_on_event(card_list_event_t event, card_list_view_t *p_list) {
         return;
     }
     if (data == ITEM_OFF) {
+        uint8_t f = card_list_view_get_focus(p_list);
         activate(INDEX_EMPTY);
         list_fill(app);
-        card_list_view_set_focus(p_list, CARD_COUNT + 1);
+        card_list_view_set_focus(p_list, f);
         return;
     }
     if (data == ITEM_ROULETTE) {
         app->build_error = !roulette_next();
         app->active = INDEX_ROULETTE;
+    } else if (data >= ITEM_USER0 && data < ITEM_USER0 + LINK_MAX_CARDS && app->cfg) {
+        uint8_t i = (uint8_t)(data - ITEM_USER0);
+        link_card_t *c = &app->cfg->cards[i];
+        ndef_card_t card = {(ndef_card_type_t)c->type, c->title, c->a, c->b};
+        app->build_error = !build_and_set(&card, INDEX_USER0 + i, 0);
+        app->active = INDEX_USER0 + i;
     } else {
         app->build_error = !activate((uint8_t)data);
         app->active = (uint8_t)data;
@@ -242,6 +298,10 @@ static void beam_on_draw(mui_view_t *p_view, mui_canvas_t *p_canvas) {
     } else if (app->active == INDEX_CUSTOM) {
         shown.title = m_custom_title;
         shown.type = NDEF_CARD_URL;
+    } else if (app->active >= INDEX_USER0 && app->active < INDEX_USER0 + LINK_MAX_CARDS && app->cfg) {
+        link_card_t *c = &app->cfg->cards[app->active - INDEX_USER0];
+        shown.title = c->title;
+        shown.type = (ndef_card_type_t)c->type;
     }
     char buf[48];
 
@@ -335,6 +395,7 @@ static void app_nfcm_on_run(mini_app_inst_t *p_app_inst) {
     mui_view_dispatcher_add_view(app->p_dispatcher, NFCM_VIEW_BEAM, app->p_beam);
     mui_view_dispatcher_attach(app->p_dispatcher, MUI_LAYER_WINDOW);
 
+    app->cfg = link_store_load();
     list_fill(app);
     mui_view_dispatcher_switch_to_view(app->p_dispatcher, NFCM_VIEW_LIST);
 
@@ -356,6 +417,7 @@ static void app_nfcm_on_kill(mini_app_inst_t *p_app_inst) {
     mui_view_dispatcher_free(app->p_dispatcher);
     card_list_view_free(app->p_list);
     mui_view_free(app->p_beam);
+    link_store_free(app->cfg);
     mui_mem_free(app);
     p_app_inst->p_handle = NULL;
 }

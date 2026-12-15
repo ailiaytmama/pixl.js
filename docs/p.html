@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Спектра · пульт брелка</title>
+<style>
+:root{--bg:#0b0b12;--card:#161624;--line:#2a2a40;--neon:#7cf7ff;--pink:#ff5ad1;--txt:#eef;--dim:#99a}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -20%,#2a1840,var(--bg) 60%);color:var(--txt);font:16px/1.4 system-ui,sans-serif;min-height:100vh;padding:16px 14px 120px}
+h1{margin:4px 0 2px;font-size:24px;letter-spacing:.5px}
+h1 span{background:linear-gradient(90deg,var(--neon),var(--pink));-webkit-background-clip:text;color:transparent}
+.sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.tabs button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:14px}
+.tabs button.on{border-color:var(--neon);box-shadow:0 0 12px #7cf7ff55;color:var(--neon)}
+.pane{display:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.pane.on{display:block}
+label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+input,textarea,select{width:100%;background:#0f0f1a;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row button,.btn{border:1px solid var(--line);background:#20203a;color:var(--txt);border-radius:12px;padding:9px 12px;font-size:14px}
+canvas#pad{width:100%;aspect-ratio:2/1;image-rendering:pixelated;background:#cfe3c9;border-radius:10px;border:2px solid #333;touch-action:none}
+.hint{font-size:12px;color:var(--dim);margin-top:6px}
+.count{float:right;font-size:12px;color:var(--dim)}
+#send{position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));padding:16px;border:0;border-radius:999px;font-size:18px;font-weight:700;color:#0b0b12;background:linear-gradient(90deg,var(--neon),var(--pink));box-shadow:0 0 24px #ff5ad155}
+#send:disabled{opacity:.5}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#000c;border:1px solid var(--neon);padding:10px 16px;border-radius:999px;font-size:14px;display:none;z-index:9;max-width:92vw;text-align:center}
+#nosup{display:none;background:#3a1020;border:1px solid var(--pink);border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px}
+</style>
+</head>
+<body>
+<h1><span>Спектра</span> · пульт брелка</h1>
+<div class="sub">На брелке открой «Связь с сайтом». Выбери тут, что отправить, нажми «Отправить» и приложи телефон к брелку.</div>
+<div id="nosup">Нужен Chrome на Android с включённым NFC. В других браузерах запись в метку не работает.</div>
+
+<div class="tabs">
+  <button data-t="text" class="on">Текст</button>
+  <button data-t="img">Картинка</button>
+  <button data-t="card">NFC-карточка</button>
+  <button data-t="phrase">Фраза</button>
+  <button data-t="clear">Очистить</button>
+</div>
+
+<div class="pane on" id="p-text">
+  <label>Текст на экран брелка <span class="count" id="tc">0/99</span></label>
+  <textarea id="text" maxlength="200" placeholder="Скоро буду 😎"></textarea>
+  <div class="hint">Влезает примерно 3 строки. Эмодзи брелок не покажет.</div>
+</div>
+
+<div class="pane" id="p-img">
+  <canvas id="pad" width="80" height="40"></canvas>
+  <div class="row">
+    <button id="pen">✏️ Кисть</button>
+    <button id="eraser">🧽 Ластик</button>
+    <button id="clr">🗑 Очистить</button>
+    <button id="inv">◐ Инверсия</button>
+    <label class="btn" style="margin:0;color:var(--txt)">🖼 Фото<input type="file" id="photo" accept="image/*" hidden></label>
+  </div>
+  <label>Порог для фото</label>
+  <input type="range" id="thr" min="40" max="220" value="128">
+  <div class="hint">80×40 точек. Фото превращается в чёрно-белую картинку с растром.</div>
+</div>
+
+<div class="pane" id="p-card">
+  <label>Тип</label>
+  <select id="ctype">
+    <option value="0">Ссылка</option>
+    <option value="1">Wi-Fi</option>
+    <option value="2">Визитка</option>
+    <option value="5">Сообщение (откроется страничка)</option>
+    <option value="3">Приложение (пакет)</option>
+    <option value="4">Геоточка</option>
+  </select>
+  <label>Подпись на брелке (до 23 букв)</label>
+  <input id="ctitle" maxlength="23" placeholder="Мой сайт">
+  <label id="la">Ссылка</label>
+  <input id="ca" maxlength="99" placeholder="https://">
+  <label id="lb">—</label>
+  <input id="cb" maxlength="31">
+  <div class="hint" id="chint">До 6 своих карточек. Седьмая заменит последнюю.</div>
+</div>
+
+<div class="pane" id="p-phrase">
+  <label>Название в меню (до 19 букв)</label>
+  <input id="ptitle" maxlength="19" placeholder="Норм">
+  <label>Что печатать (до 59 символов)</label>
+  <textarea id="ptext" maxlength="59" placeholder="Всё норм, скоро буду"></textarea>
+  <div class="hint">Появится в Пульт → Автопечать. Русский и английский, до 8 фраз.</div>
+</div>
+
+<div class="pane" id="p-clear">
+  <label>Что удалить с брелка</label>
+  <select id="what">
+    <option value="5">Все мои NFC-карточки</option>
+    <option value="6">Все мои фразы</option>
+  </select>
+  <div class="hint">Встроенные карточки и фразы останутся.</div>
+</div>
+
+<button id="send">Отправить на брелок</button>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let tab='text';
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.t));
+  tab=b.dataset.t;
+});
+if(!('NDEFReader' in window)) $('nosup').style.display='block';
+
+function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms);}
+const enc=new TextEncoder();
+function utf8cut(s,max){let b=enc.encode(s);if(b.length<=max)return b;b=b.slice(0,max);
+  while(b.length&&(b[b.length-1]&0xC0)===0x80)b=b.slice(0,-1); if(b.length&&b[b.length-1]>=0xC0)b=b.slice(0,-1); return b;}
+const clean=s=>s.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}️‍]/gu,'').replace(/—/g,'-').replace(/…/g,'...').replace(/[«»„“”]/g,'"');
+
+$('text').oninput=()=>$('tc').textContent=utf8cut(clean($('text').value),99).length+'/99';
+
+/* ---------- рисовалка ---------- */
+const pad=$('pad'),g=pad.getContext('2d');let bits=new Uint8Array(80*40),erase=false;
+function redraw(){const im=g.createImageData(80,40);for(let i=0;i<3200;i++){const on=bits[i];
+  im.data[i*4]=on?20:207;im.data[i*4+1]=on?30:227;im.data[i*4+2]=on?20:201;im.data[i*4+3]=255;}g.putImageData(im,0,0);}
+function at(e){const r=pad.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*80),Math.floor((e.clientY-r.top)/r.height*40)];}
+let last=null;
+function plot(x,y){for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const X=x+dx,Y=y+dy;if(X>=0&&X<80&&Y>=0&&Y<40)bits[Y*80+X]=erase?0:1;}}
+function line(a,b){let[x0,y0]=a,[x1,y1]=b;const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++)plot(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n));}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);last=at(e);plot(...last);redraw();};
+pad.onpointermove=e=>{if(!last)return;const p=at(e);line(last,p);last=p;redraw();};
+pad.onpointerup=pad.onpointercancel=()=>last=null;
+$('pen').onclick=()=>{erase=false;toast('Кисть',900)};$('eraser').onclick=()=>{erase=true;toast('Ластик',900)};
+$('clr').onclick=()=>{bits.fill(0);redraw()};$('inv').onclick=()=>{bits=bits.map(v=>v^1);redraw()};
+let photo=null;
+function dither(){if(!photo)return;const c=document.createElement('canvas');c.width=80;c.height=40;const x=c.getContext('2d');
+  const s=Math.max(80/photo.width,40/photo.height),w=photo.width*s,h=photo.height*s;x.fillStyle='#fff';x.fillRect(0,0,80,40);x.drawImage(photo,(80-w)/2,(40-h)/2,w,h);
+  const d=x.getImageData(0,0,80,40).data,L=new Float32Array(3200);for(let i=0;i<3200;i++)L[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  const t=+$('thr').value;for(let y=0;y<40;y++)for(let X=0;X<80;X++){const i=y*80+X,o=L[i],n=o<t?0:255,err=o-n;bits[i]=n?0:1;
+    if(X<79)L[i+1]+=err*7/16;if(y<39){if(X>0)L[i+79]+=err*3/16;L[i+80]+=err*5/16;if(X<79)L[i+81]+=err/16;}}redraw();}
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{photo=im;dither();};im.src=URL.createObjectURL(f);};
+$('thr').oninput=dither;redraw();
+
+/* ---------- карточки ---------- */
+const CT={0:['Ссылка','https://',null],1:['Имя сети (SSID)','Keenetic',"Пароль"],2:['Имя','Илья','Телефон'],
+  5:['Текст сообщения (до 15 букв)','Ты лучший!',null],3:['Пакет приложения','com.whatsapp',null],4:['Координаты','55.7539,37.6208',null]};
+const PAGES=location.href.replace(/[^/]*$/,'');
+function upd(){const c=CT[$('ctype').value];$('la').textContent=c[0];$('ca').placeholder=c[1];
+  $('lb').style.display=$('cb').style.display=c[2]?'block':'none';if(c[2])$('lb').textContent=c[2];}
+$('ctype').onchange=upd;upd();
+
+/* ---------- сборка команды ---------- */
+function cat(...parts){const n=parts.reduce((a,p)=>a+p.length,0),o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length;}return o;}
+const Z=new Uint8Array([0]);
+function build(){
+  if(tab==='text'){const t=clean($('text').value.trim());if(!t)throw'Напиши текст';return cat([1],utf8cut(t,99));}
+  if(tab==='img'){const o=new Uint8Array(1+400);o[0]=2;for(let i=0;i<3200;i++)if(bits[i]){const y=(i/80)|0,x=i%80;o[1+y*10+(x>>3)]|=1<<(x&7);}return o;}
+  if(tab==='card'){const ti=clean($('ctitle').value.trim()),a=$('ca').value.trim();if(!ti||!a)throw'Заполни подпись и поле';
+    const ty=+$('ctype').value;
+    if(ty===5)return cat([5],utf8cut(ti,23),Z,utf8cut(PAGES+'r.html',99),Z,utf8cut(clean(a),31),Z);
+    return cat([ty],utf8cut(ti,23),Z,utf8cut(a,99),Z,utf8cut(clean($('cb').value.trim()),31),Z);}
+  if(tab==='phrase'){const ti=clean($('ptitle').value.trim()),tx=clean($('ptext').value);if(!ti||!tx)throw'Заполни оба поля';
+    return cat([4],utf8cut(ti,19),Z,utf8cut(tx,59),Z);}
+  if(tab==='clear')return new Uint8Array([+$('what').value]);
+}
+
+$('send').onclick=async()=>{
+  if(!('NDEFReader' in window)){toast('Открой страницу в Chrome на Android');return;}
+  let data;try{data=build();}catch(e){toast(e);return;}
+  const btn=$('send');btn.disabled=true;btn.textContent='Приложи телефон к брелку…';
+  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),20000);
+  try{
+    await new NDEFReader().write({records:[{recordType:'mime',mediaType:'application/x-pixl',data}]},{signal:ctl.signal,overwrite:true});
+    toast('✅ Отправлено!');if(navigator.vibrate)navigator.vibrate(60);
+  }catch(e){toast(e.name==='AbortError'?'Время вышло, попробуй ещё':'Ошибка: '+(e.message||e));}
+  finally{clearTimeout(to);btn.disabled=false;btn.textContent='Отправить на брелок';}
+};
+</script>
+</body>
+</html>

@@ -245,6 +245,8 @@ SRC_FILES += \
   $(PROJ_DIR)/app/common/boot_splash.c \
   $(PROJ_DIR)/app/thermo/app_thermo.c \
   $(PROJ_DIR)/app/draw/app_draw.c \
+  $(PROJ_DIR)/app/link/app_link.c \
+  $(PROJ_DIR)/app/link/link_store.c \
   $(SDK_ROOT)/components/ble/ble_services/ble_hids/ble_hids.c \
   $(SDK_ROOT)/components/ble/peer_manager/auth_status_tracker.c \
   $(SDK_ROOT)/components/ble/peer_manager/gatt_cache_manager.c \
@@ -596,6 +598,7 @@ INC_FOLDERS += \
   $(PROJ_DIR)/app/radar \
   $(PROJ_DIR)/app/thermo \
   $(PROJ_DIR)/app/draw \
+  $(PROJ_DIR)/app/link \
   $(PROJ_DIR)/mod/hid \
   $(PROJ_DIR)/app/game/port/wall_runner \
   $(PROJ_DIR)/app/game/port/maze3d \
