@@ -29,6 +29,8 @@ typedef enum {
     UI_ICON_OFF,
     UI_ICON_PLAY,
     UI_ICON_PAUSE,
+    UI_ICON_THERMO,
+    UI_ICON_BRUSH,
     UI_ICON_COUNT
 } ui_icon_t;
 

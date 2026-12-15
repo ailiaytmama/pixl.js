@@ -59,6 +59,7 @@ void ble_remote_get_peer_name(char *buf, uint8_t len);
 void ble_remote_consumer_tap(uint16_t usage);
 void ble_remote_key_tap(uint8_t modifiers, uint8_t keycode);
 void ble_remote_type_text(const char *ascii);
+void ble_remote_type_ru(const char *utf8); /* русский текст, раскладка телефона — «Русский» */
 void ble_remote_mouse_move(int8_t dx, int8_t dy);
 void ble_remote_mouse_wheel(int8_t wheel);
 void ble_remote_mouse_click(void);

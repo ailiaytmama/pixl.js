@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Рисунок с брелока Спектры</title>
+<meta name="theme-color" content="#0b120b">
+<style>
+  :root { --lcd:#b8c7a8; --ink:#1d2b1d; --glow:#7dff9b; --bg:#0b120b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(120% 80% at 50% 0%, #17321c 0%, var(--bg) 60%); color: #e8ffe9;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 28px 16px; }
+  .pill { padding: 8px 18px; border-radius: 999px; border: 2px solid var(--glow); color: var(--glow); font-weight: 700; letter-spacing: .04em;
+    box-shadow: 0 0 18px #7dff9b55, inset 0 0 12px #7dff9b33; text-transform: uppercase; font-size: 13px; }
+  .screen { width: min(92vw, 560px); aspect-ratio: 2 / 1; background: var(--lcd); border-radius: 18px; padding: 14px; position: relative;
+    box-shadow: 0 0 0 4px #2a3a2a, 0 0 40px #7dff9b40, inset 0 0 30px #0002; animation: pop .6s cubic-bezier(.2,1.4,.4,1) both; }
+  canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  h1 { margin: 0; font-size: 22px; font-weight: 800; text-align: center; }
+  p { margin: 0; opacity: .7; text-align: center; font-size: 14px; }
+  button { border: 0; border-radius: 999px; padding: 14px 26px; font-size: 16px; font-weight: 700; background: var(--glow); color: #062; cursor: pointer;
+    box-shadow: 0 0 22px #7dff9b88; }
+  .err { color: #ff9b9b; }
+  @keyframes pop { from { transform: scale(.85) translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="pill">Pixl · Спектра</div>
+  <div class="screen"><canvas id="c" width="48" height="24"></canvas></div>
+  <h1 id="title">Тебе прислали рисунок 🎨</h1>
+  <p id="sub">Нарисовано кнопкой на брелоке размером с монетку</p>
+  <button id="save">Сохранить картинку</button>
+</main>
+<script>
+  const W = 48, H = 24, ROW = W / 8;
+  function decode(s) {
+    const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const out = [];
+    for (let i = 0; i + 3 < s.length + 1; i += 4) {
+      const v = (a.indexOf(s[i]) << 18) | (a.indexOf(s[i + 1]) << 12) | (a.indexOf(s[i + 2]) << 6) | a.indexOf(s[i + 3]);
+      out.push((v >> 16) & 255, (v >> 8) & 255, v & 255);
+    }
+    return out;
+  }
+  const data = decode(decodeURIComponent(location.hash.slice(1)));
+  const c = document.getElementById("c"), g = c.getContext("2d");
+  g.fillStyle = "#b8c7a8"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#1d2b1d";
+  if (data.length < W * H / 8) {
+    document.getElementById("title").textContent = "Рисунок не дошёл 😢";
+    document.getElementById("title").className = "err";
+  } else {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if ((data[y * ROW + (x >> 3)] >> (x & 7)) & 1) g.fillRect(x, y, 1, 1);
+    }
+  }
+  document.getElementById("save").onclick = () => {
+    const big = document.createElement("canvas"), S = 20;
+    big.width = W * S; big.height = H * S;
+    const bg = big.getContext("2d");
+    bg.imageSmoothingEnabled = false;
+    bg.drawImage(c, 0, 0, W * S, H * S);
+    const a = document.createElement("a");
+    a.download = "spectra-pixel.png";
+    a.href = big.toDataURL("image/png");
+    a.click();
+  };
+</script>
+</body>
+</html>

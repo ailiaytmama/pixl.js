@@ -91,6 +91,7 @@
 #include "hal_spi_flash.h"
 
 #include "app_nfc_magic.h"
+#include "boot_splash.h"
 
 #include "cache.h"
 #include "i18n/language.h"
@@ -284,6 +285,11 @@ int main(void) {
 
     mui_t *p_mui = mui();
     mui_init(p_mui);
+
+    // заставка «Спектра» — только при обычном включении (не когда разбудил телефон по NFC)
+    if (!(wakeup_reason & (NRF_POWER_RESETREAS_NFC_MASK | NRF_POWER_RESETREAS_LPCOMP_MASK))) {
+        boot_splash_run(&p_mui->u8g2);
+    }
 
     mini_app_launcher_t *p_launcher = mini_app_launcher();
     mini_app_launcher_init(p_launcher, wakeup_reason);

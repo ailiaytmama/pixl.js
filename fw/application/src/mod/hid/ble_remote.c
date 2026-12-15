@@ -730,6 +730,88 @@ void ble_remote_type_text(const char *ascii) {
     txq_pump();
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Русская печать: телефон должен стоять на раскладке «Русский»        */
+/* для физической клавиатуры Pixl Remote                               */
+/* ------------------------------------------------------------------ */
+
+/* а..я -> клавиши раскладки ЙЦУКЕН */
+static const uint8_t m_ru_keys[32] = {
+    0x09, /* а f */ 0x36, /* б , */ 0x07, /* в d */ 0x18, /* г u */
+    0x0F, /* д l */ 0x17, /* е t */ 0x33, /* ж ; */ 0x13, /* з p */
+    0x05, /* и b */ 0x14, /* й q */ 0x15, /* к r */ 0x0E, /* л k */
+    0x19, /* м v */ 0x1C, /* н y */ 0x0D, /* о j */ 0x0A, /* п g */
+    0x0B, /* р h */ 0x06, /* с c */ 0x11, /* т n */ 0x08, /* у e */
+    0x04, /* ф a */ 0x2F, /* х [ */ 0x1A, /* ц w */ 0x1B, /* ч x */
+    0x0C, /* ш i */ 0x12, /* щ o */ 0x30, /* ъ ] */ 0x16, /* ы s */
+    0x10, /* ь m */ 0x34, /* э ' */ 0x37, /* ю . */ 0x1D, /* я z */
+};
+
+static bool ru_to_hid(uint32_t cp, uint8_t *mod, uint8_t *key) {
+    *mod = 0;
+    if (cp >= 0x430 && cp <= 0x44F) {
+        *key = m_ru_keys[cp - 0x430];
+        return true;
+    }
+    if (cp >= 0x410 && cp <= 0x42F) {
+        *mod = HID_MOD_LSHIFT;
+        *key = m_ru_keys[cp - 0x410];
+        return true;
+    }
+    if (cp == 0x451) { *key = 0x35; return true; }                       /* ё */
+    if (cp == 0x401) { *mod = HID_MOD_LSHIFT; *key = 0x35; return true; } /* Ё */
+    if (cp >= '1' && cp <= '9') { *key = (uint8_t)(0x1E + (cp - '1')); return true; }
+    switch (cp) {
+    case '0': *key = 0x27; return true;
+    case ' ': *key = HID_KEY_SPACE; return true;
+    case '\n': *key = HID_KEY_ENTER; return true;
+    case '.': *key = 0x38; return true;
+    case ',': *mod = HID_MOD_LSHIFT; *key = 0x38; return true;
+    case '!': *mod = HID_MOD_LSHIFT; *key = 0x1E; return true;
+    case '"': *mod = HID_MOD_LSHIFT; *key = 0x1F; return true;
+    case ';': *mod = HID_MOD_LSHIFT; *key = 0x21; return true;
+    case '%': *mod = HID_MOD_LSHIFT; *key = 0x22; return true;
+    case ':': *mod = HID_MOD_LSHIFT; *key = 0x23; return true;
+    case '?': *mod = HID_MOD_LSHIFT; *key = 0x24; return true;
+    case '*': *mod = HID_MOD_LSHIFT; *key = 0x25; return true;
+    case '(': *mod = HID_MOD_LSHIFT; *key = 0x26; return true;
+    case ')': *mod = HID_MOD_LSHIFT; *key = 0x27; return true;
+    case '-': *key = 0x2D; return true;
+    case '_': *mod = HID_MOD_LSHIFT; *key = 0x2D; return true;
+    case '=': *key = 0x2E; return true;
+    case '+': *mod = HID_MOD_LSHIFT; *key = 0x2E; return true;
+    default: return false;
+    }
+}
+
+void ble_remote_type_ru(const char *utf8) {
+    const uint8_t *p = (const uint8_t *)utf8;
+    while (*p) {
+        uint32_t cp;
+        if (*p < 0x80) {
+            cp = *p++;
+        } else if ((*p & 0xE0) == 0xC0 && p[1]) {
+            cp = ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+            p += 2;
+        } else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) {
+            cp = ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+            p += 3;
+        } else {
+            p++;
+            continue;
+        }
+        uint8_t mod, key;
+        if (ru_to_hid(cp, &mod, &key)) {
+            uint8_t press[KEYBOARD_REP_LEN] = {mod, 0, key, 0, 0, 0, 0, 0};
+            uint8_t release[KEYBOARD_REP_LEN] = {0};
+            txq_push(REP_IDX_KEYBOARD, press, KEYBOARD_REP_LEN);
+            txq_push(REP_IDX_KEYBOARD, release, KEYBOARD_REP_LEN);
+        }
+    }
+    txq_pump();
+}
+
 static void mouse_report(int8_t dx, int8_t dy, int8_t wheel) {
     uint8_t rep[MOUSE_REP_LEN] = {m_mouse_buttons, (uint8_t)dx, (uint8_t)dy, (uint8_t)wheel};
     txq_push(REP_IDX_MOUSE, rep, MOUSE_REP_LEN);

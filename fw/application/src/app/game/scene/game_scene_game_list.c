@@ -5,10 +5,6 @@
 #include "mini_app_launcher.h"
 #include "mini_app_registry.h"
 
-#include "tiny_arkanoid.h"
-#include "tiny_invaders.h"
-#include "tiny_lander.h"
-#include "tiny_tris.h"
 #include "wall_runner.h"
 
 static uint8_t m_last_game = 0;
@@ -31,11 +27,7 @@ void game_scene_game_list_on_enter(void *user_data) {
     card_list_view_t *p_list = app->p_list_view;
 
     card_list_view_clear(p_list);
-    card_list_view_add(p_list, UI_ICON_RUNNER, "Стенолаз", "NEW", (uint32_t)wall_runner_run);
-    card_list_view_add(p_list, UI_ICON_INVADERS, "Захватчики", NULL, (uint32_t)tiny_invaders_run);
-    card_list_view_add(p_list, UI_ICON_ARKANOID, "Арканоид", NULL, (uint32_t)tiny_arkanoid_run);
-    card_list_view_add(p_list, UI_ICON_LANDER, "Посадка", NULL, (uint32_t)tiny_lander_run);
-    card_list_view_add(p_list, UI_ICON_TETRIS, "Тетрис", NULL, (uint32_t)tiny_tris_run);
+    card_list_view_add(p_list, UI_ICON_RUNNER, "Wall Run Parkour", NULL, (uint32_t)wall_runner_run);
     card_list_view_add(p_list, UI_ICON_BACK, "Назад", NULL, 0);
     card_list_view_set_focus(p_list, m_last_game);
     card_list_view_set_event_cb(p_list, game_scene_game_list_on_event);

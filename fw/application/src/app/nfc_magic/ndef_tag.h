@@ -18,6 +18,7 @@ typedef enum {
     NDEF_CARD_CONTACT,
     NDEF_CARD_APP,
     NDEF_CARD_GEO,
+    NDEF_CARD_MSG, /* a = адрес странички, b = текст (кодируется в #фрагмент) */
     NDEF_CARD_EMPTY,
 } ndef_card_type_t;
 

@@ -240,6 +240,9 @@ SRC_FILES += \
   $(PROJ_DIR)/app/nfc_magic/ndef_tag.c \
   $(PROJ_DIR)/app/radar/app_radar.c \
   $(PROJ_DIR)/app/radar/radio_raw.c \
+  $(PROJ_DIR)/app/common/boot_splash.c \
+  $(PROJ_DIR)/app/thermo/app_thermo.c \
+  $(PROJ_DIR)/app/draw/app_draw.c \
   $(SDK_ROOT)/components/ble/ble_services/ble_hids/ble_hids.c \
   $(SDK_ROOT)/components/ble/peer_manager/auth_status_tracker.c \
   $(SDK_ROOT)/components/ble/peer_manager/gatt_cache_manager.c \
@@ -589,6 +592,8 @@ INC_FOLDERS += \
   $(PROJ_DIR)/app/remote \
   $(PROJ_DIR)/app/nfc_magic \
   $(PROJ_DIR)/app/radar \
+  $(PROJ_DIR)/app/thermo \
+  $(PROJ_DIR)/app/draw \
   $(PROJ_DIR)/mod/hid \
   $(PROJ_DIR)/app/game/port/wall_runner \
   $(PROJ_DIR)/app/amiibolink \

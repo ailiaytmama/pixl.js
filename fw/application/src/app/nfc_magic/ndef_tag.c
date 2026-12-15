@@ -61,7 +61,7 @@ static void ndef_record(wbuf_t *w, bool mb, bool me, uint8_t tnf, const char *ty
 }
 
 static void ndef_uri(wbuf_t *w, const char *uri, bool me) {
-    uint8_t payload[260];
+    static uint8_t payload[420];
     uint8_t code = 0;
     size_t best = 0;
     for (uint8_t i = 1; i < sizeof(m_uri_prefixes) / sizeof(m_uri_prefixes[0]); i++) {
@@ -153,6 +153,34 @@ static void ndef_geo(wbuf_t *w, const char *latlon) {
     ndef_uri(w, uri, true);
 }
 
+/* ссылка + текст в процентной кодировке после # */
+static void ndef_msg(wbuf_t *w, const char *base, const char *text) {
+    static char url[400];
+    static const char hex[] = "0123456789ABCDEF";
+    size_t n = strlen(base);
+    if (n >= sizeof(url) - 1) {
+        w->overflow = true;
+        return;
+    }
+    memcpy(url, base, n);
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++) {
+        unsigned char c = *p;
+        bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+                    c == '_' || c == '.' || c == '~';
+        if (safe) {
+            if (n + 1 >= sizeof(url)) { w->overflow = true; return; }
+            url[n++] = (char)c;
+        } else {
+            if (n + 3 >= sizeof(url)) { w->overflow = true; return; }
+            url[n++] = '%';
+            url[n++] = hex[c >> 4];
+            url[n++] = hex[c & 15];
+        }
+    }
+    url[n] = 0;
+    ndef_uri(w, url, true);
+}
+
 int ndef_tag_build(uint8_t *tag, const ndef_card_t *card, const uint8_t uid7[7]) {
     uint8_t msg[NDEF_MAX_MSG];
     wbuf_t w = {.buf = msg, .len = 0, .cap = sizeof(msg)};
@@ -172,6 +200,9 @@ int ndef_tag_build(uint8_t *tag, const ndef_card_t *card, const uint8_t uid7[7])
         break;
     case NDEF_CARD_GEO:
         ndef_geo(&w, card->a);
+        break;
+    case NDEF_CARD_MSG:
+        ndef_msg(&w, card->a, card->b);
         break;
     case NDEF_CARD_EMPTY:
     default:

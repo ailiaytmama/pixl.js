@@ -6,6 +6,8 @@
 #include "app_remote.h"
 #include "app_nfc_magic.h"
 #include "app_radar.h"
+#include "app_thermo.h"
+#include "app_draw.h"
 #include <stddef.h>
 
 /*
@@ -19,6 +21,8 @@ const mini_app_t* mini_app_registry[] = {
     &app_game_info,
     &app_nfc_magic_info,
     &app_radar_info,
+    &app_draw_info,
+    &app_thermo_info,
     &app_settings_info
 };
 

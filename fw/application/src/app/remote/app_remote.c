@@ -7,9 +7,8 @@
  *  Камера    — центр снимок, < таймер 3 с, > серия из 5 снимков.
  *  Рилсы     — > следующее видео, < предыдущее, центр пауза,
  *              держи центр 1 с и отпусти — автолистание вкл/выкл.
- *  Слайды    — < > листать, центр затемнить экран, держи 1 с — старт показа (F5).
  *  Ноутбук   — список горячих клавиш (блокировка, микрофон Discord, скриншот...).
- *  Автопечать — печатает заготовленные фразы (remote_config.h).
+ *  Автопечать — печатает заготовленные русские фразы (remote_config.h).
  *
  * Везде: держи центр 3 секунды — назад.
  */
@@ -441,7 +440,7 @@ static void sublist_fill(app_remote_t *app) {
         for (uint32_t i = 0; i < PHRASE_COUNT && i < CARD_LIST_MAX_ITEMS - 1; i++) {
             card_list_view_add(l, UI_ICON_TEXT, m_phrases[i].title, NULL, i);
         }
-        card_list_view_add(l, UI_ICON_BACK, "Назад", "EN!", 0xFF);
+        card_list_view_add(l, UI_ICON_BACK, "Назад", "RU", 0xFF);
     } else {
         card_list_view_add(l, UI_ICON_LAPTOP, "Блок экрана", NULL, LAPTOP_LOCK);
         card_list_view_add(l, UI_ICON_MUSIC, "Микро Discord", NULL, LAPTOP_DISCORD_MUTE);
@@ -470,7 +469,7 @@ static void sublist_on_event(card_list_event_t event, card_list_view_t *p_list) 
 
     if (app->sublist_is_typer) {
         if (data < PHRASE_COUNT) {
-            ble_remote_type_text(m_phrases[data].text);
+            ble_remote_type_ru(m_phrases[data].text);
             card_list_view_set_hint(p_list, card_list_view_get_focus(p_list), "ок!");
         }
         return;
@@ -517,7 +516,6 @@ static void menu_fill(app_remote_t *app) {
     card_list_view_add(l, UI_ICON_MUSIC, "Музыка", NULL, MODE_MUSIC);
     card_list_view_add(l, UI_ICON_CAMERA, "Камера", NULL, MODE_CAMERA);
     card_list_view_add(l, UI_ICON_REELS, "Рилсы", NULL, MODE_REELS);
-    card_list_view_add(l, UI_ICON_SLIDES, "Слайды", NULL, MODE_SLIDES);
     card_list_view_add(l, UI_ICON_LAPTOP, "Ноутбук", NULL, MODE_LAPTOP);
     card_list_view_add(l, UI_ICON_KEYBOARD, "Автопечать", NULL, MODE_TYPER);
     card_list_view_add(l, UI_ICON_OFF, "Забыть пары", NULL, MODE_FORGET);

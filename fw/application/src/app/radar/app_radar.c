@@ -30,7 +30,20 @@
 
 extern const uint8_t u8g2_font_likeminecraft_te[];
 
-typedef enum { RADAR_VIEW_MENU, RADAR_VIEW_TRACKERS, RADAR_VIEW_SPECTRUM } radar_view_t;
+typedef enum { RADAR_VIEW_MENU, RADAR_VIEW_TRACKERS, RADAR_VIEW_SPECTRUM, RADAR_VIEW_CROWD } radar_view_t;
+
+/* категории для «Сканера толпы» */
+typedef enum {
+    CROWD_PHONE,
+    CROWD_BUDS,
+    CROWD_WATCH,
+    CROWD_PC,
+    CROWD_TRACKER,
+    CROWD_OTHER,
+    CROWD_COUNT,
+} crowd_cat_t;
+
+static const char *const m_crowd_names[CROWD_COUNT] = {"Айфоны", "Наушники", "Часы", "Компы", "Трекеры", "Другое"};
 
 typedef enum {
     TR_AIRTAG,
@@ -43,7 +56,7 @@ typedef enum {
 static const char *const m_kind_names[TR_KIND_COUNT] = {"AirTag/FindMy", "SmartTag", "Tile", "Google метка"};
 
 #define MAX_TRACKERS 12
-#define MAX_SEEN 24
+#define MAX_SEEN 48
 #define TRACKER_TIMEOUT_TICKS 40 /* ~10 с при обновлении 4 раза в секунду */
 
 typedef struct {
@@ -57,6 +70,7 @@ typedef struct {
 typedef struct {
     uint8_t addr[6];
     uint8_t age;
+    uint8_t cat;
     bool used;
 } seen_t;
 
@@ -67,6 +81,7 @@ typedef struct {
     card_list_view_t *p_menu;
     mui_view_t *p_trackers;
     mui_view_t *p_spectrum;
+    mui_view_t *p_crowd;
     radar_view_t view;
     bool radio_failed;
 
@@ -129,6 +144,55 @@ static int8_t classify(const uint8_t *pdu, uint8_t total_len) {
     return -2; /* обычное устройство */
 }
 
+/* что за устройство: по рекламе Apple Continuity, Fast Pair, Appearance и т.п. */
+static uint8_t classify_crowd(const uint8_t *pdu, int8_t tracker_kind) {
+    if (tracker_kind >= 0) {
+        return CROWD_TRACKER;
+    }
+    uint8_t len = pdu[1];
+    const uint8_t *ad = &pdu[2 + 6];
+    int16_t remain = (int16_t)len - 6;
+    uint8_t cat = CROWD_OTHER;
+
+    while (remain >= 2) {
+        uint8_t l = ad[0];
+        if (l == 0 || l + 1 > remain) {
+            break;
+        }
+        uint8_t t = ad[1];
+        const uint8_t *d = &ad[2];
+        uint8_t dl = l - 1;
+
+        if (t == 0xFF && dl >= 3) {
+            uint16_t company = d[0] | (d[1] << 8);
+            if (company == 0x004C) {
+                uint8_t at = d[2]; /* тип сообщения Apple */
+                if (at == 0x07) return CROWD_BUDS;              /* AirPods / Beats */
+                if (at == 0x10 || at == 0x0C || at == 0x0F) return CROWD_PHONE; /* айфон/айпад/мак рядом */
+            } else if (company == 0x0006) {
+                return CROWD_PC; /* Windows (Swift Pair / CDP) */
+            } else if (company == 0x0087 || company == 0x0157) {
+                return CROWD_WATCH; /* Garmin, Huami/Amazfit */
+            }
+        }
+        if (t == 0x16 && dl >= 2) {
+            uint16_t uuid = d[0] | (d[1] << 8);
+            if (uuid == 0xFE2C) cat = CROWD_BUDS; /* Google Fast Pair — обычно наушники */
+        }
+        if (t == 0x19 && dl >= 2) {
+            uint16_t app = d[0] | (d[1] << 8);
+            uint8_t category = (uint8_t)(app >> 6);
+            if (category == 0x01) return CROWD_PHONE;
+            if (category == 0x02) return CROWD_PC;
+            if (category == 0x03) return CROWD_WATCH;
+            if (category == 0x25 || app == 0x0941) return CROWD_BUDS;
+        }
+        ad += l + 1;
+        remain -= l + 1;
+    }
+    return cat;
+}
+
 static void on_adv(const uint8_t *pdu, uint8_t total_len, int8_t rssi) {
     app_radar_t *app = m_app;
     if (!app) {
@@ -156,6 +220,7 @@ static void on_adv(const uint8_t *pdu, uint8_t total_len, int8_t rssi) {
     if (!found && free_seen >= 0) {
         app->seen[free_seen].used = true;
         app->seen[free_seen].age = 0;
+        app->seen[free_seen].cat = classify_crowd(pdu, kind);
         memcpy(app->seen[free_seen].addr, addr, 6);
     }
 
@@ -293,6 +358,54 @@ static void trackers_on_draw(mui_view_t *p_view, mui_canvas_t *p_canvas) {
     }
 }
 
+static void crowd_on_draw(mui_view_t *p_view, mui_canvas_t *p_canvas) {
+    app_radar_t *app = p_view->user_data;
+    char buf[40];
+
+    if (app->radio_failed) {
+        draw_pill(p_canvas, "Толпа");
+        mui_canvas_draw_utf8(p_canvas, 4, 32, "Радио не запустилось");
+        return;
+    }
+
+    uint8_t cnt[CROWD_COUNT] = {0};
+    uint8_t total = 0;
+    for (int i = 0; i < MAX_SEEN; i++) {
+        if (app->seen[i].used && app->seen[i].cat < CROWD_COUNT) {
+            cnt[app->seen[i].cat]++;
+            total++;
+        }
+    }
+    snprintf(buf, sizeof(buf), "Вокруг: %u", total);
+    draw_pill(p_canvas, buf);
+
+    /* 2 колонки по 3 строки: название + число + полоска */
+    uint8_t maxc = 1;
+    for (int i = 0; i < CROWD_COUNT; i++) {
+        if (cnt[i] > maxc) maxc = cnt[i];
+    }
+    for (int i = 0; i < CROWD_COUNT; i++) {
+        uint8_t col = (uint8_t)(i / 3);
+        uint8_t row = (uint8_t)(i % 3);
+        uint8_t x = col ? 66 : 0;
+        uint8_t y = (uint8_t)(25 + row * 13);
+        mui_canvas_draw_utf8(p_canvas, x, y, m_crowd_names[i]);
+        snprintf(buf, sizeof(buf), "%u", cnt[i]);
+        uint8_t w = mui_canvas_get_utf8_width(p_canvas, buf);
+        mui_canvas_draw_utf8(p_canvas, x + 61 - w, y, buf);
+        uint8_t bw = (uint8_t)(cnt[i] * 60 / maxc);
+        if (bw) {
+            mui_canvas_draw_box(p_canvas, x, y + 1, bw, 1);
+        }
+    }
+    /* мигающая точка «идёт скан» */
+    if (app->frame & 2) {
+        mui_canvas_set_draw_color(p_canvas, 0);
+        mui_canvas_draw_box(p_canvas, 118, 5, 3, 3);
+        mui_canvas_set_draw_color(p_canvas, 1);
+    }
+}
+
 static void spectrum_on_draw(mui_view_t *p_view, mui_canvas_t *p_canvas) {
     app_radar_t *app = p_view->user_data;
 
@@ -347,7 +460,7 @@ static void radar_work(app_radar_t *app) {
     if (!radio_raw_active()) {
         return;
     }
-    if (app->view == RADAR_VIEW_TRACKERS) {
+    if (app->view == RADAR_VIEW_TRACKERS || app->view == RADAR_VIEW_CROWD) {
         static const uint8_t chans[3] = {37, 38, 39};
         radio_raw_listen_adv(chans[app->adv_channel], 60, on_adv);
         app->adv_channel = (app->adv_channel + 1) % 3;
@@ -450,7 +563,7 @@ static void menu_on_event(card_list_event_t event, card_list_view_t *p_list) {
         mini_app_launcher_kill(mini_app_launcher(), MINI_APP_ID_RADAR);
         return;
     }
-    open_scan(app, data == 1 ? RADAR_VIEW_TRACKERS : RADAR_VIEW_SPECTRUM);
+    open_scan(app, data == 1 ? RADAR_VIEW_TRACKERS : (data == 3 ? RADAR_VIEW_CROWD : RADAR_VIEW_SPECTRUM));
 }
 
 static void app_radar_on_run(mini_app_inst_t *p_app_inst) {
@@ -463,6 +576,7 @@ static void app_radar_on_run(mini_app_inst_t *p_app_inst) {
     app->p_menu = card_list_view_create();
     card_list_view_set_user_data(app->p_menu, app);
     card_list_view_set_event_cb(app->p_menu, menu_on_event);
+    card_list_view_add(app->p_menu, UI_ICON_CONTACT, "Сканер толпы", NULL, 3);
     card_list_view_add(app->p_menu, UI_ICON_RADAR, "Трекеры", NULL, 1);
     card_list_view_add(app->p_menu, UI_ICON_WIFI, "Эфир 2.4 ГГц", NULL, 2);
     card_list_view_add(app->p_menu, UI_ICON_BACK, "Назад", NULL, 0);
@@ -484,6 +598,14 @@ static void app_radar_on_run(mini_app_inst_t *p_app_inst) {
     mui_view_dispatcher_add_view(app->p_dispatcher, RADAR_VIEW_MENU, card_list_view_get_view(app->p_menu));
     mui_view_dispatcher_add_view(app->p_dispatcher, RADAR_VIEW_TRACKERS, app->p_trackers);
     mui_view_dispatcher_add_view(app->p_dispatcher, RADAR_VIEW_SPECTRUM, app->p_spectrum);
+
+    app->p_crowd = mui_view_create();
+    app->p_crowd->user_data = app;
+    app->p_crowd->draw_cb = crowd_on_draw;
+    app->p_crowd->input_cb = scan_view_on_input;
+    app->p_crowd->enter_cb = noop_view;
+    app->p_crowd->exit_cb = noop_view;
+    mui_view_dispatcher_add_view(app->p_dispatcher, RADAR_VIEW_CROWD, app->p_crowd);
     mui_view_dispatcher_attach(app->p_dispatcher, MUI_LAYER_WINDOW);
     mui_view_dispatcher_switch_to_view(app->p_dispatcher, RADAR_VIEW_MENU);
 
@@ -507,6 +629,7 @@ static void app_radar_on_kill(mini_app_inst_t *p_app_inst) {
     card_list_view_free(app->p_menu);
     mui_view_free(app->p_trackers);
     mui_view_free(app->p_spectrum);
+    mui_view_free(app->p_crowd);
     mui_mem_free(app);
     p_app_inst->p_handle = NULL;
 
