@@ -18,6 +18,7 @@
 #include "../common/driver.h"
 #include "app_timer.h"
 #include "mui_core.h"
+#include "mui_mem.h"
 #include "nrf_delay.h"
 #include "nrf_pwr_mgmt.h"
 #include "wr_sprites.h"
@@ -162,7 +163,6 @@ typedef struct {
     uint16_t end_anim;
 } game_t;
 
-static game_t m_g;
 
 /* ================================================================== */
 /* Низкоуровневое рисование прямо в буфер u8g2                         */
@@ -241,11 +241,24 @@ static void disc(int cx, int cy, int r, int density, bool outline) {
 /* Проекция                                                            */
 /* ================================================================== */
 
-static int16_t m_col_top[SW], m_col_bot[SW];
-static int32_t m_col_z[SW];  /* fx глубина стены в колонке, 0 = центр */
-static int32_t m_row_z[SH];  /* fx глубина пола в строке */
-static int16_t m_row_hw[SH]; /* полуширина пола в строке, px */
-static bool m_tables_ready = false;
+/* всё крупное — в куче интерфейса, только пока игра запущена */
+typedef struct {
+    game_t g;
+    int16_t col_top[SW], col_bot[SW];
+    int32_t col_z[SW];  /* fx глубина стены в колонке, 0 = центр */
+    int32_t row_z[SH];  /* fx глубина пола в строке */
+    int16_t row_hw[SH]; /* полуширина пола в строке, px */
+    bool gap_col[SW];
+} wr_mem_t;
+
+static wr_mem_t *m_mem;
+#define m_g (m_mem->g)
+#define m_col_top (m_mem->col_top)
+#define m_col_bot (m_mem->col_bot)
+#define m_col_z (m_mem->col_z)
+#define m_row_z (m_mem->row_z)
+#define m_row_hw (m_mem->row_hw)
+#define m_gap_col (m_mem->gap_col)
 
 static void build_tables(void) {
     for (int x = 0; x < SW; x++) {
@@ -269,7 +282,6 @@ static void build_tables(void) {
         m_row_z[y] = (HF * 256) / (y - VPY);
         m_row_hw[y] = (int16_t)(KX * (y - VPY) / HF);
     }
-    m_tables_ready = true;
 }
 
 /* экранные координаты точки в коридоре; xw: -256..256 (левая..правая стена) */
@@ -286,7 +298,6 @@ static int scr_y(int32_t zr, int h) {
 /* Фон: стены, пол, небо                                               */
 /* ================================================================== */
 
-static bool m_gap_col[SW];
 
 static void mark_gaps(game_t *g) {
     memset(m_gap_col, 0, sizeof(m_gap_col));
@@ -1273,11 +1284,13 @@ static void bg_idle_step(game_t *g) {
 }
 
 int wall_runner_run(void) {
+    m_mem = mui_mem_malloc(sizeof(wr_mem_t));
+    if (!m_mem) return 0;
+    memset(m_mem, 0, sizeof(wr_mem_t));
     game_t *g = &m_g;
     u8g2_t *u = &mui()->u8g2;
 
-    if (!m_tables_ready) build_tables();
-    memset(g, 0, sizeof(*g));
+    build_tables();
     g->state = GS_MENU;
     g->stage = m_sel_stage;
     g->power = m_sel_power;
@@ -1383,5 +1396,7 @@ int wall_runner_run(void) {
             nrf_delay_ms((frame_ticks - elapsed) * 1000 / APP_TIMER_CLOCK_FREQ + 1);
         }
     }
+    mui_mem_free(m_mem);
+    m_mem = NULL;
     return 0;
 }

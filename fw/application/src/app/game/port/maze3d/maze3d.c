@@ -20,6 +20,7 @@
 #include "../common/driver.h"
 #include "app_timer.h"
 #include "mui_core.h"
+#include "mui_mem.h"
 #include "nrf_delay.h"
 #include "nrf_pwr_mgmt.h"
 
@@ -52,12 +53,22 @@ typedef struct {
     uint32_t play_frames;
     uint16_t end_anim;
     float bob;
-    uint32_t best_frames;
 } maze_t;
 
-static maze_t m_m;
+/* всё крупное живёт в куче интерфейса только пока игра запущена */
+typedef struct {
+    maze_t m;
+    float zbuf[SW];
+    uint8_t dist[MH][MW];
+    uint8_t qx[MW * MH], qy[MW * MH];
+    uint8_t stx[MW * MH / 4], sty[MW * MH / 4];
+} maze_mem_t;
+
+static maze_mem_t *m_mem;
+static uint32_t m_best_frames = 0;
+#define m_zbuf (m_mem->zbuf)
+#define m_dist (m_mem->dist)
 static uint8_t *m_fb;
-static float m_zbuf[SW];
 
 static const uint8_t m_bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 static inline bool dith(int x, int y, int d) { return d > m_bayer[y & 3][x & 3]; }
@@ -83,7 +94,7 @@ static uint16_t rnd16(void) {
 
 static void gen_maze(maze_t *m) {
     memset(m->map, CELL_WALL, sizeof(m->map));
-    static uint8_t stack_x[MW * MH / 4], stack_y[MW * MH / 4];
+    uint8_t *stack_x = m_mem->stx, *stack_y = m_mem->sty;
     int sp = 0;
     int cx = 1, cy = 1;
     m->map[cy][cx] = 0;
@@ -126,11 +137,10 @@ static void gen_maze(maze_t *m) {
 /* Водящий: BFS к игроку                                              */
 /* ------------------------------------------------------------------ */
 
-static uint8_t m_dist[MH][MW];
 
 static void bfs_from(maze_t *m, int tx, int ty) {
-    static uint8_t qx[MW * MH], qy[MW * MH];
-    memset(m_dist, 0xFF, sizeof(m_dist));
+    uint8_t *qx = m_mem->qx, *qy = m_mem->qy;
+    memset(m_dist, 0xFF, sizeof(m_mem->dist));
     int h = 0, t = 0;
     m_dist[ty][tx] = 0;
     qx[t] = (uint8_t)tx;
@@ -423,11 +433,11 @@ static void move(maze_t *m, float sp) {
 }
 
 int maze3d_run(void) {
-    maze_t *m = &m_m;
+    m_mem = mui_mem_malloc(sizeof(maze_mem_t));
+    if (!m_mem) return 0;
+    memset(m_mem, 0, sizeof(maze_mem_t));
+    maze_t *m = &m_mem->m;
     u8g2_t *u = &mui()->u8g2;
-    uint32_t best = m->best_frames;
-    memset(m, 0, sizeof(*m));
-    m->best_frames = best;
     m_rng = (uint16_t)(app_timer_cnt_get() | 1);
     gen_maze(m);
     m->px = 1.5f;
@@ -487,7 +497,7 @@ int maze3d_run(void) {
                 if (exd < 0.8f) {
                     m->state = MS_WIN;
                     m->end_anim = 0;
-                    if (!m->best_frames || m->play_frames < m->best_frames) m->best_frames = m->play_frames;
+                    if (!m_best_frames || m->play_frames < m_best_frames) m_best_frames = m->play_frames;
                 }
             }
             break;
@@ -522,5 +532,7 @@ int maze3d_run(void) {
             nrf_delay_ms((frame_ticks - elapsed) * 1000 / APP_TIMER_CLOCK_FREQ + 1);
         }
     }
+    mui_mem_free(m_mem);
+    m_mem = NULL;
     return 0;
 }
