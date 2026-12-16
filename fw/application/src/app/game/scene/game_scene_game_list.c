@@ -7,6 +7,7 @@
 
 #include "wall_runner.h"
 #include "maze3d.h"
+#include "doom.h"
 
 static uint8_t m_last_game = 0;
 
@@ -28,6 +29,7 @@ void game_scene_game_list_on_enter(void *user_data) {
     card_list_view_t *p_list = app->p_list_view;
 
     card_list_view_clear(p_list);
+    card_list_view_add(p_list, UI_ICON_SKULL, "ДУМ", NULL, (uint32_t)doom_run);
     card_list_view_add(p_list, UI_ICON_RUNNER, "Wall Run Parkour", NULL, (uint32_t)wall_runner_run);
     card_list_view_add(p_list, UI_ICON_MAZE, "Прятки 3D", NULL, (uint32_t)maze3d_run);
     card_list_view_add(p_list, UI_ICON_BACK, "Назад", NULL, 0);

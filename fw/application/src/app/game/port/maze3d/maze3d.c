@@ -5,7 +5,7 @@
  * Найди светящийся выход, пока водящий не нашёл тебя.
  *   < / >      — поворот (держать — крутиться)
  *   центр      — идти вперёд (держать — бежать)
- *   держать центр 3 с — выход в меню игр
+ *   двойной тап    — назад на заставку; там держать центр 3 с — выход
  *
  * Справа сверху стрелка-компас на выход, слева — «сердцебиение»:
  * чем ближе водящий, тем чаще стучит.
@@ -450,14 +450,21 @@ int maze3d_run(void) {
     m->state = MS_TITLE;
 
     bool prev_c = true;
+    uint16_t held = 100; /* отпускание кнопки из меню — не нажатие */
+    uint8_t last_tap = 255;
 
     while (1) {
         uint32_t t0 = app_timer_cnt_get();
         JOY_idle();
-        if (JOY_exit()) break;
+        /* во время игры центр = идти, поэтому долгое удержание не выкидывает из игры */
+        if (m->state != MS_PLAY && JOY_exit()) break;
 
         bool l = JOY_left_pressed(), r = JOY_right_pressed(), c = JOY_act_pressed();
-        bool pc = c && !prev_c;
+        bool release = !c && prev_c;
+        bool pc = release && held < 8; /* короткое нажатие */
+        if (c) held++;
+        if (release) held = 0;
+        if (last_tap < 255) last_tap++;
         prev_c = c;
         if (l || r || c) nrf_pwr_mgmt_feed();
         m->t++;
@@ -481,6 +488,13 @@ int maze3d_run(void) {
 
         case MS_PLAY:
             m->play_frames++;
+            if (pc) {
+                if (last_tap < 12) {
+                    m->state = MS_TITLE; /* двойной тап — на заставку */
+                    break;
+                }
+                last_tap = 0;
+            }
             if (l) rotate(m, -0.09f);
             if (r) rotate(m, 0.09f);
             if (c) move(m, 0.075f);

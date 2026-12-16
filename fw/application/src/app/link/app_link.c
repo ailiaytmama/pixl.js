@@ -1,5 +1,5 @@
 /*
- * «Связь» — сайт-пульт через NFC.
+ * «Связь с приложением» — приложение «Спектра Pixl» (или сайт-пульт) через NFC.
  *
  * Брелок становится записываемой NFC-меткой со ссылкой на сайт-пульт (p.html).
  * Поднёс телефон — открылся сайт. На сайте выбираешь, что отправить, жмёшь
@@ -222,7 +222,7 @@ static void status_on_draw(mui_view_t *p_view, mui_canvas_t *c) {
 
     mui_canvas_draw_rbox(c, 0, 0, 128, 14, 7);
     mui_canvas_set_draw_color(c, 0);
-    const char *title = "Связь с сайтом";
+    const char *title = "Связь с приложением";
     uint8_t w = mui_canvas_get_utf8_width(c, title);
     mui_canvas_draw_utf8(c, (128 - w) / 2, 12, title);
     mui_canvas_set_draw_color(c, 1);

@@ -31,6 +31,8 @@ typedef enum {
     UI_ICON_PAUSE,
     UI_ICON_THERMO,
     UI_ICON_BRUSH,
+    UI_ICON_SKULL,
+    UI_ICON_PHONE,
     UI_ICON_MAZE,
     UI_ICON_COUNT
 } ui_icon_t;

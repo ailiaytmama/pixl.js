@@ -236,6 +236,8 @@ SRC_FILES += \
   $(PROJ_DIR)/app/game/port/wall_runner/wall_runner.c \
   $(PROJ_DIR)/app/game/port/wall_runner/wr_sprites.c \
   $(PROJ_DIR)/app/game/port/maze3d/maze3d.c \
+  $(PROJ_DIR)/app/game/port/doom/doom.c \
+  $(PROJ_DIR)/app/game/port/doom/doom_assets.c \
   $(PROJ_DIR)/app/remote/app_remote.c \
   $(PROJ_DIR)/mod/hid/ble_remote.c \
   $(PROJ_DIR)/app/nfc_magic/app_nfc_magic.c \
@@ -602,6 +604,7 @@ INC_FOLDERS += \
   $(PROJ_DIR)/mod/hid \
   $(PROJ_DIR)/app/game/port/wall_runner \
   $(PROJ_DIR)/app/game/port/maze3d \
+  $(PROJ_DIR)/app/game/port/doom \
   $(PROJ_DIR)/app/amiibolink \
   $(PROJ_DIR)/app/amiibolink/view \
   $(PROJ_DIR)/app/amiibolink/scene \
