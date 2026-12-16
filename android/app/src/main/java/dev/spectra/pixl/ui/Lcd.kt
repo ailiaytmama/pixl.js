@@ -7,27 +7,21 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import dev.spectra.pixl.data.PixlCommands
 
 /**
@@ -43,11 +37,16 @@ object Lcd {
     private val INK = Neon.LcdInk.toArgb()
     private val PAPER = Neon.Lcd.toArgb()
 
+    /** шрифт брелка (тот же wqy12, что в прошивке); ставится из MainActivity */
+    var typeface: Typeface = Typeface.MONOSPACE
+    var typefaceBold: Typeface = Typeface.MONOSPACE
+
     private fun paint(size: Float = 12f, bold: Boolean = false) = Paint().apply {
         isAntiAlias = false
         isFilterBitmap = false
-        textSize = size
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        // шрифт нарисован под 12 px: 12 — один в один, 24 — вдвое крупнее
+        textSize = if (size > 14f) 24f else 12f
+        typeface = if (bold) typefaceBold else this@Lcd.typeface
         color = INK
     }
 
@@ -59,7 +58,7 @@ object Lcd {
     }
 
     private fun statusBar(c: Canvas) {
-        val p = paint(10f)
+        val p = paint(12f)
         // батарейка справа
         val fill = Paint().apply { color = INK; isAntiAlias = false }
         val stroke = Paint().apply { color = INK; isAntiAlias = false; style = Paint.Style.STROKE; strokeWidth = 1f }
@@ -123,7 +122,7 @@ object Lcd {
         return b
     }
 
-    /** экран «Связь с сайтом» с всплывашкой, как после приёма карточки/фразы */
+    /** экран «Связь с приложением» с всплывашкой, как после приёма карточки/фразы */
     fun linkToast(toast: String?, received: Int = 1): Bitmap {
         val (b, c) = blank()
         statusBar(c)
@@ -131,7 +130,7 @@ object Lcd {
         val p = paint()
         c.drawRoundRect(RectF(0f, TOP.toFloat(), 128f, TOP + 14f), 7f, 7f, fill)
         val inv = paint().apply { color = PAPER }
-        val t = "Связь с сайтом"
+        val t = "Связь с приложением"
         c.drawText(t, (W - textWidth(inv, t)) / 2f, TOP + 12f, inv)
         // значок NFC: три дуги
         val arc = Paint().apply { color = INK; isAntiAlias = false; style = Paint.Style.STROKE; strokeWidth = 2f }
@@ -161,19 +160,19 @@ object Lcd {
         val w = 30f + 92f * t.coerceIn(0f, 1f)
         c.drawRoundRect(RectF((W - w) / 2f, 14f, (W + w) / 2f, 42f), 14f, 14f, fill)
         if (t > 0.55f) {
-            val p = paint(19f, true).apply { color = PAPER }
+            val p = paint(24f, false).apply { color = PAPER }
             val s = "Спектра"
             c.drawText(s, (W - textWidth(p, s)) / 2f, 35f, p)
         }
         if (t > 0.8f) {
-            val p = paint(9f)
+            val p = paint(12f)
             val s = "CUSTOM FIRMWARE"
             c.drawText(s, (W - textWidth(p, s)) / 2f, 56f, p)
         }
         return b
     }
 
-    val desktopItems = listOf("Пульт", "Игры", "NFC-магия", "Связь с сайтом", "Радар", "Рисовалка", "Термометр", "Настройки")
+    val desktopItems = listOf("Пульт", "Игры", "NFC-магия", "Приложение", "Радар", "Рисовалка", "Термометр", "Настройки")
 
     /** рабочий стол: лента карточек с выделенной капсулой */
     fun desktop(sel: Int): Bitmap {
@@ -204,91 +203,58 @@ object Lcd {
     }
 }
 
-/** брелок целиком: корпус, неоновая кромка, экран и джойстик */
+/**
+ * Брелок целиком, нарисованный «пикселями»: корпус, экран, джойстик.
+ * Экран выводится целым масштабом, поэтому каждый пиксель брелка — чёткий квадрат.
+ */
 @Composable
 fun DeviceArt(screen: Bitmap, modifier: Modifier = Modifier, glow: Float = 1f) {
-    BoxWithConstraints(modifier.aspectRatio(0.86f), contentAlignment = Alignment.TopCenter) {
-        val w = maxWidth
+    BoxWithConstraints(modifier.aspectRatio(BW.toFloat() / BH)) {
+        val px = with(LocalDensity.current) { maxWidth.toPx() }
+        val u = maxOf(1, (px / BW).toInt())
+        val img = remember(screen) { screen.asImageBitmap() }
         Canvas(Modifier.fillMaxSize()) {
-            val r = size.width * 0.14f
-            val pad = size.width * 0.03f
-            val body = Size(size.width - pad * 2, size.height - pad * 2)
-            // мягкое свечение
-            for (k in 4 downTo 1) {
-                drawRoundRect(
-                    brush = Brush.linearGradient(listOf(Neon.Cyan, Neon.Violet, Neon.Pink)),
-                    topLeft = Offset(pad - k * 3f, pad - k * 3f),
-                    size = Size(body.width + k * 6f, body.height + k * 6f),
-                    cornerRadius = CornerRadius(r + k * 3f),
-                    alpha = 0.06f * glow,
-                    style = Stroke(width = 6f)
-                )
-            }
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFF2A2740), Color(0xFF141320))),
-                topLeft = Offset(pad, pad),
-                size = body,
-                cornerRadius = CornerRadius(r)
-            )
-            drawRoundRect(
-                brush = Brush.linearGradient(listOf(Neon.Cyan, Neon.Violet, Neon.Pink)),
-                topLeft = Offset(pad, pad),
-                size = body,
-                cornerRadius = CornerRadius(r),
-                alpha = 0.85f * glow,
-                style = Stroke(width = size.width * 0.012f)
-            )
-            // ободок экрана
-            val sx = size.width * 0.11f
-            val sy = size.height * 0.09f
-            val sw = size.width - sx * 2
-            val sh = sw / 2f
-            drawRoundRect(
-                color = Color(0xFF07070C),
-                topLeft = Offset(sx - size.width * 0.025f, sy - size.width * 0.025f),
-                size = Size(sw + size.width * 0.05f, sh + size.width * 0.05f),
-                cornerRadius = CornerRadius(size.width * 0.04f)
-            )
-            // джойстик
-            val cx = size.width / 2f
-            val cy = size.height * 0.80f
-            val jr = size.width * 0.11f
-            drawCircle(Color(0xFF0B0A12), radius = jr * 1.25f, center = Offset(cx, cy))
-            drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF4A4566), Color(0xFF1E1C2C)), center = Offset(cx - jr * 0.3f, cy - jr * 0.3f), radius = jr * 1.4f),
-                radius = jr, center = Offset(cx, cy)
-            )
-            drawCircle(Neon.Pink.copy(alpha = 0.8f * glow), radius = jr, center = Offset(cx, cy), style = Stroke(width = size.width * 0.008f))
-            // стрелочки влево/вправо
-            val a = jr * 1.7f
-            val t = size.width * 0.022f
-            for (dir in listOf(-1f, 1f)) {
-                val x = cx + dir * a
-                drawLine(Neon.Dim, Offset(x - dir * t, cy - t), Offset(x, cy), strokeWidth = 4f)
-                drawLine(Neon.Dim, Offset(x - dir * t, cy + t), Offset(x, cy), strokeWidth = 4f)
-            }
-            // отверстие под кольцо
-            drawCircle(Color(0xFF07070C), radius = size.width * 0.025f, center = Offset(size.width * 0.1f, size.width * 0.06f))
-        }
-        val sx = w * 0.11f
-        val sw = w - sx * 2
-        Box(
-            Modifier
-                .offset(y = w / 0.86f * 0.09f)
-                .size(width = sw, height = sw / 2f)
-        ) {
-            Image(
-                bitmap = screen.asImageBitmap(),
-                contentDescription = "Экран брелка",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
+            val ox = ((size.width - u * BW) / 2f).toInt().toFloat()
+            val oy = ((size.height - u * BH) / 2f).toInt().toFloat()
+            val p = u.toFloat()
+            fun r(x: Int, y: Int, w: Int, h: Int, c: Color) = drawRect(c, Offset(ox + x * p, oy + y * p), Size(w * p, h * p))
+            // корпус
+            drawPath(stairPath(ox, oy, ox + BW * p, oy + BH * p, 14, p), Gb.Ink)
+            drawPath(stairPath(ox + 2 * p, oy + 2 * p, ox + (BW - 2) * p, oy + (BH - 2) * p, 12, p), Gb.Dark)
+            drawPath(stairPath(ox + 3 * p, oy + 3 * p, ox + (BW - 3) * p, oy + (BH - 3) * p, 11, p), Gb.Ink)
+            // ушко под кольцо
+            drawPath(stairPath(ox + 8 * p, oy + 6 * p, ox + 14 * p, oy + 12 * p, 3, p), Gb.Paper)
+            // рамка экрана
+            r(SX - 3, SY - 3, 128 + 6, 64 + 6, Gb.Dark)
+            r(SX - 1, SY - 1, 128 + 2, 64 + 2, Gb.Ink)
+            drawImage(
+                img,
+                dstOffset = androidx.compose.ui.unit.IntOffset((ox + SX * p).toInt(), (oy + SY * p).toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(128 * u, 64 * u),
                 filterQuality = FilterQuality.None
             )
+            // джойстик
+            val cx = BW / 2
+            val cy = SY + 64 + 24
+            drawPath(stairPath(ox + (cx - 14) * p, oy + (cy - 14) * p, ox + (cx + 14) * p, oy + (cy + 14) * p, 14, p), Gb.Dark)
+            drawPath(stairPath(ox + (cx - 11) * p, oy + (cy - 11) * p, ox + (cx + 11) * p, oy + (cy + 11) * p, 11, p), Gb.Light)
+            drawPath(stairPath(ox + (cx - 9) * p, oy + (cy - 9) * p, ox + (cx + 9) * p, oy + (cy + 9) * p, 9, p), Gb.Paper)
+            r(cx - 6, cy - 6, 4, 2, Gb.Light) // блик
+            // стрелки < >
+            for (k in 0..3) {
+                r(cx - 22 - k, cy - k, 1, 1 + 2 * k, Gb.Light)
+                r(cx + 22 + k, cy - k, 1, 1 + 2 * k, Gb.Light)
+            }
         }
     }
 }
 
-/** только экран, без корпуса — для превью в узких местах */
+private const val BW = 152
+private const val BH = 136
+private const val SX = 12
+private const val SY = 14
+
+/** только экран, без корпуса */
 @Composable
 fun LcdOnly(screen: Bitmap, modifier: Modifier = Modifier) {
     Image(

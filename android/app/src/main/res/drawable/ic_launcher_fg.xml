@@ -1,17 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- брелок «пикселями» в палитре экрана -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- корпус брелка -->
-    <path android:fillColor="#00000000" android:strokeColor="#FF7CF7FF" android:strokeWidth="3.5"
-        android:pathData="M38,30 h32 a8,8 0 0 1 8,8 v32 a8,8 0 0 1 -8,8 h-32 a8,8 0 0 1 -8,-8 v-32 a8,8 0 0 1 8,-8 z" />
-    <!-- экран -->
-    <path android:fillColor="#FF7CF7FF"
-        android:pathData="M39,37 h30 a2,2 0 0 1 2,2 v14 a2,2 0 0 1 -2,2 h-30 a2,2 0 0 1 -2,-2 v-14 a2,2 0 0 1 2,-2 z" />
-    <!-- капсула на экране -->
-    <path android:fillColor="#FF120C22"
-        android:pathData="M45,43 h18 a3,3 0 0 1 0,6 h-18 a3,3 0 0 1 0,-6 z" />
-    <!-- джойстик -->
-    <path android:fillColor="#FFFF5AD1"
-        android:pathData="M54,60 m-6,0 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0" />
+    <path android:fillColor="#FF1F2B1C"
+        android:pathData="M36,30 h36 v2 h2 v2 h2 v40 h-2 v2 h-2 v2 h-36 v-2 h-2 v-2 h-2 v-40 h2 v-2 h2 z" />
+    <path android:fillColor="#FFC4CFA1" android:pathData="M38,36 h32 v18 h-32 z" />
+    <path android:fillColor="#FF1F2B1C" android:pathData="M42,42 h24 v6 h-24 z" />
+    <path android:fillColor="#FFC4CFA1" android:pathData="M44,44 h4 v2 h-4 z" />
+    <path android:fillColor="#FF9DAA7A"
+        android:pathData="M50,58 h8 v2 h2 v2 h2 v6 h-2 v2 h-2 v2 h-8 v-2 h-2 v-2 h-2 v-6 h2 v-2 h2 z" />
 </vector>

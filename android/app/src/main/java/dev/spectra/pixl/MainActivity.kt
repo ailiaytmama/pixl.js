@@ -18,7 +18,9 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import dev.spectra.pixl.dfu.DfuController
 import dev.spectra.pixl.nfc.NfcController
+import androidx.core.content.res.ResourcesCompat
 import dev.spectra.pixl.ui.AppLayout
+import dev.spectra.pixl.ui.Lcd
 import dev.spectra.pixl.ui.AppRoot
 import dev.spectra.pixl.ui.SendModel
 import dev.spectra.pixl.ui.SpectraTheme
@@ -41,14 +43,19 @@ class MainActivity : ComponentActivity() {
     private var tabletop by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // светлый «экран брелка» — значит, тёмные значки в системных полосах
+        val paper = 0xFFC4CFA1.toInt()
+        val ink = 0xFF1F2B1C.toInt()
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(paper, ink),
+            navigationBarStyle = SystemBarStyle.light(paper, ink)
         )
         super.onCreate(savedInstanceState)
         nfc = nfcInst ?: NfcController().also { nfcInst = it }
         dfu = dfuInst ?: DfuController(applicationContext).also { dfuInst = it }
         nfc.attach(this)
+        ResourcesCompat.getFont(this, R.font.spectra_pixel)?.let { Lcd.typeface = it }
+        ResourcesCompat.getFont(this, R.font.spectra_pixel_bold)?.let { Lcd.typefaceBold = it }
         handleIntent(intent)
 
         // следим за сгибом: «ноутбук» = сгиб горизонтальный и телефон приоткрыт

@@ -36,7 +36,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- брелок в режиме «Связь с сайтом» открывает приложение вместо браузера -->
+            <!-- брелок в режиме «Связь с приложением» открывает приложение вместо браузера -->
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />

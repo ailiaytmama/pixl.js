@@ -1,51 +1,32 @@
 package dev.spectra.pixl.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.spectra.pixl.dfu.DfuController
 import dev.spectra.pixl.nfc.NfcController
 
@@ -53,17 +34,17 @@ import dev.spectra.pixl.nfc.NfcController
 enum class AppLayout {
     /** внешний экран или сложенный телефон */
     COMPACT,
-    /** раскрытый Fold: навигация сбоку, две колонки */
+    /** раскрытый Fold: меню-лента слева, две колонки */
     EXPANDED,
-    /** «ноутбук»: телефон согнут, верхняя половина — превью, нижняя — управление */
+    /** «ноутбук»: верхняя половина — брелок, нижняя — управление */
     TABLETOP,
 }
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Брелок", Icons.Rounded.SmartDisplay),
-    SEND("Связь", Icons.Rounded.Nfc),
-    FLASH("Прошивка", Icons.Rounded.Memory),
-    HELP("Помощь", Icons.AutoMirrored.Rounded.HelpOutline),
+enum class Tab(val label: String, val icon: IntArray) {
+    HOME("Брелок", AppIcons.Device),
+    SEND("Связь", BrelokIcons.Phone),
+    FLASH("Прошивка", AppIcons.Chip),
+    HELP("Помощь", AppIcons.Help),
 }
 
 @Composable
@@ -75,86 +56,88 @@ fun AppRoot(
     nfc: NfcController,
     dfu: DfuController,
 ) {
+    val pix = LocalPix.current
     val content: @Composable () -> Unit = {
-        AnimatedContent(
-            tab,
-            transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.98f)) togetherWith fadeOut(tween(120)) },
-            label = "tab"
-        ) { t ->
-            when (t) {
-                Tab.HOME -> HomeScreen(
-                    nfc, dfu, layout,
-                    onSend = { m -> sendModel.mode = m; onTab(Tab.SEND) },
-                    onFlash = { onTab(Tab.FLASH) }
-                )
-                Tab.SEND -> SendScreen(sendModel, nfc, layout)
-                Tab.FLASH -> FlashScreen(dfu, layout)
-                Tab.HELP -> HelpScreen(layout)
-            }
+        // переход между вкладками мгновенный, как на брелке
+        when (tab) {
+            Tab.HOME -> HomeScreen(
+                nfc, dfu, layout,
+                onSend = { m -> sendModel.mode = m; onTab(Tab.SEND) },
+                onFlash = { onTab(Tab.FLASH) }
+            )
+            Tab.SEND -> SendScreen(sendModel, nfc, layout)
+            Tab.FLASH -> FlashScreen(dfu, layout)
+            Tab.HELP -> HelpScreen(layout)
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Neon.background)) {
-        if (layout == AppLayout.COMPACT) {
-            Column(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier.weight(1f).fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                ) { content() }
-                NavigationBar(containerColor = Neon.Bg2, tonalElevation = 0.dp) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = t == tab,
-                            onClick = { onTab(t) },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Neon.Bg,
-                                selectedTextColor = Neon.Cyan,
-                                indicatorColor = Neon.Cyan,
-                                unselectedIconColor = Neon.Dim,
-                                unselectedTextColor = Neon.Dim,
-                            )
-                        )
-                    }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Gb.Paper) }) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            BrelokStatusBar("Спектра · ${tab.label}")
+            if (layout == AppLayout.COMPACT) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                BottomTabs(tab, onTab)
+            } else {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    SideMenu(tab, onTab)
+                    // вертикальная черта-разделитель
+                    Box(Modifier.fillMaxHeight().width(pix.dp).drawBehind { drawRect(Gb.Ink) })
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                    ) { content() }
                 }
-            }
-        } else {
-            Row(Modifier.fillMaxSize()) {
-                NavigationRail(
-                    containerColor = Neon.Bg2,
-                    modifier = Modifier.fillMaxHeight(),
-                    header = {
-                        Box(
-                            Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 20.dp).size(48.dp).clip(CircleShape).background(Neon.accent),
-                            contentAlignment = Alignment.Center
-                        ) { Text("С", color = Neon.Bg, fontWeight = FontWeight.Black, fontSize = 24.sp) }
-                    }
-                ) {
-                    Spacer(Modifier.height(8.dp))
-                    Tab.entries.forEach { t ->
-                        NavigationRailItem(
-                            selected = t == tab,
-                            onClick = { onTab(t) },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Neon.Bg,
-                                selectedTextColor = Neon.Cyan,
-                                indicatorColor = Neon.Cyan,
-                                unselectedIconColor = Neon.Dim,
-                                unselectedTextColor = Neon.Dim,
-                            ),
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-                    }
-                }
-                Box(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                ) { content() }
             }
         }
     }
 }
 
+/** нижнее меню: капсулы-вкладки, выбранная залита, как выделение на брелке */
+@Composable
+private fun BottomTabs(tab: Tab, onTab: (Tab) -> Unit) {
+    val pix = LocalPix.current
+    val haptic = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
+        Box(Modifier.fillMaxWidth().height(pix.dp).drawBehind { drawRect(Gb.Ink) })
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = pix * 3, vertical = pix * 3),
+            horizontalArrangement = Arrangement.spacedBy(pix * 2)
+        ) {
+            Tab.entries.forEach { t ->
+                val sel = t == tab
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .pixelBox(fill = if (sel) Gb.Ink else null, border = null, r = 7)
+                        .clickable(remember { MutableInteractionSource() }, indication = null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTab(t)
+                        }
+                        .padding(vertical = pix * 3),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    PixIcon(t.icon, if (sel) Gb.Paper else Gb.Ink)
+                    Gap(1)
+                    Text(t.label, style = MaterialTheme.typography.bodyMedium, color = if (sel) Gb.Paper else Gb.Ink, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** боковое меню на раскрытом Fold — лента карточек, как рабочий стол брелка */
+@Composable
+private fun SideMenu(tab: Tab, onTab: (Tab) -> Unit) {
+    val pix = LocalPix.current
+    Column(
+        Modifier.fillMaxHeight().width(pix * 120).padding(pix * 6)
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        verticalArrangement = Arrangement.spacedBy(pix * 4)
+    ) {
+        Tab.entries.forEach { t ->
+            CardRow(t.icon, t.label, selected = t == tab) { onTab(t) }
+        }
+        Box(Modifier.weight(1f))
+        Hint("держи телефон у брелка, и он откроет «Связь»")
+    }
+}

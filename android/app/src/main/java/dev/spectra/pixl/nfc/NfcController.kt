@@ -101,7 +101,7 @@ class NfcController {
             if (job != null) {
                 _send.value = SendState.Writing
                 if (!ndef.isWritable) {
-                    _send.value = SendState.Failed("Брелок не принимает запись. Открой на нём «Связь с сайтом»")
+                    _send.value = SendState.Failed("Брелок не принимает запись. Открой на нём «Приложение»")
                     return
                 }
                 val rec = NdefRecord.createMime(PixlCommands.MIME, job.first.payload)
