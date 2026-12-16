@@ -6,6 +6,9 @@ on:
     paths: ["android/**", ".github/workflows/android-shots.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -27,3 +30,12 @@ jobs:
         path: |
           android/app/build/shots/*.png
           android/app/build/reports/tests/
+    - name: push shots to branch ci-shots
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        mkdir -p /tmp/out && cp android/app/build/shots/*.png /tmp/out/ 2>/dev/null || true
+        cp -r android/app/build/reports/tests /tmp/out/report 2>/dev/null || true
+        cd /tmp/out && git init -q -b ci-shots && git add -A
+        git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
+        git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-shots

@@ -1,10 +1,10 @@
 package dev.spectra.pixl
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.core.content.res.ResourcesCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,34 +17,35 @@ import dev.spectra.pixl.ui.SendMode
 import dev.spectra.pixl.ui.SendModel
 import dev.spectra.pixl.ui.SpectraTheme
 import dev.spectra.pixl.ui.Tab
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 
 /** снимки экранов под внешний и внутренний экран Pixel 9 Pro Fold */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class Shots {
-    @get:Rule
-    val rule = createComposeRule()
-
     private fun shot(name: String, qualifiers: String, layout: AppLayout, tab: Tab, setup: (SendModel) -> Unit = {}) {
         RuntimeEnvironment.setQualifiers(qualifiers)
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         ResourcesCompat.getFont(ctx, R.font.spectra_pixel)?.let { Lcd.typeface = it }
         ResourcesCompat.getFont(ctx, R.font.spectra_pixel_bold)?.let { Lcd.typefaceBold = it }
         val model = SendModel().also(setup)
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent {
             SpectraTheme { AppRoot(tab, {}, layout, model, NfcController(), DfuController(ctx)) }
         }
-        rule.mainClock.advanceTimeBy(2000)
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
+        val root = act.window.decorView
+        val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
         val dir = File("build/shots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
