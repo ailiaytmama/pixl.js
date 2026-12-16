@@ -9,6 +9,9 @@ on:
     branches: ["develop"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -38,3 +41,22 @@ jobs:
           pixjs_ota_v${{github.run_number}}.zip
           fw_readme.txt
           fw_update.bat
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: pixljs_fw_LCD
+        path: lcd
+    - name: publish to release "latest"
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        cp lcd/pixjs_ota_v*.zip pixl_lcd_dfu.zip
+        echo "${GITHUB_RUN_NUMBER}" > fw-version.txt
+        gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create latest -R "$GITHUB_REPOSITORY" --target develop --title "Спектра: свежая сборка" \
+            --notes "Приложение Спектра Pixl (spectra-pixl.apk) и прошивка для брелка (pixl_lcd_dfu.zip). Обновляется автоматически." || true
+        gh release upload latest pixl_lcd_dfu.zip fw-version.txt --clobber -R "$GITHUB_REPOSITORY"

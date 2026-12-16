@@ -1,0 +1,3 @@
+-keep class no.nordicsemi.android.dfu.** { *; }
+-keep class dev.spectra.pixl.dfu.** { *; }
+-dontwarn no.nordicsemi.android.**
