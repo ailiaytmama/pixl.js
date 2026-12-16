@@ -172,8 +172,24 @@ fun FlashScreen(dfu: DfuController, layout: AppLayout) {
             }
 
             AppLayout.TABLETOP -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth().padding(pix * 8), contentAlignment = Alignment.Center) {
-                    if (showProgress) progress() else TitleBar("Прошивка брелка", big = true)
+                Row(
+                    Modifier.weight(1f).fillMaxWidth().padding(pix * 6),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    val pct = (phase as? Phase.Uploading)?.percent ?: if (phase is Phase.Done) 100 else null
+                    val label = when (phase) {
+                        is Phase.Done -> "готово"
+                        is Phase.Failed -> "ошибка"
+                        is Phase.Working -> "подключаюсь"
+                        else -> "жду телефон"
+                    }
+                    val lcd = remember(pct, label) { Lcd.flash(pct, label) }
+                    DeviceArt(lcd, Modifier.fillMaxHeight())
+                    if (showProgress) {
+                        HGap(10)
+                        Box(Modifier.weight(1f)) { progress() }
+                    }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = pix * 8, vertical = pix * 4)) {
                     step1()

@@ -132,12 +132,10 @@ object Lcd {
         val inv = paint().apply { color = PAPER }
         val t = "Связь с приложением"
         c.drawText(t, (W - textWidth(inv, t)) / 2f, TOP + 12f, inv)
-        // значок NFC: три дуги
-        val arc = Paint().apply { color = INK; isAntiAlias = false; style = Paint.Style.STROKE; strokeWidth = 2f }
-        for (k in 0..2) {
-            val r = 5f + k * 5f
-            c.drawArc(RectF(14f - r, 41f - r, 14f + r, 41f + r), -50f, 100f, false, arc)
-        }
+        // значок NFC 2x, как в прошивке (ui_draw_icon)
+        val ic = BrelokIcons.Nfc
+        for (y in 0 until 16) for (x in 0 until 16)
+            if ((ic[y] shr x) and 1 == 1) c.drawRect(4f + x * 2, TOP + 17f + y * 2, 6f + x * 2, TOP + 19f + y * 2, fill)
         c.drawText("Поднеси", 58f, TOP + 27f, p)
         c.drawText("телефон", 58f, TOP + 40f, p)
         val r = "принято: $received"
@@ -169,6 +167,25 @@ object Lcd {
             val s = "CUSTOM FIRMWARE"
             c.drawText(s, (W - textWidth(p, s)) / 2f, 56f, p)
         }
+        return b
+    }
+
+    /** экран обновления: капсула, полоска, проценты */
+    fun flash(percent: Int?, label: String): Bitmap {
+        val (b, c) = blank()
+        val fill = Paint().apply { color = INK; isAntiAlias = false }
+        val stroke = Paint().apply { color = INK; isAntiAlias = false; style = Paint.Style.STROKE }
+        val inv = paint().apply { color = PAPER }
+        val p = paint()
+        c.drawRoundRect(RectF(2f, 2f, 126f, 18f), 8f, 8f, fill)
+        val t = "Обновление ПО"
+        c.drawText(t, (W - textWidth(inv, t)) / 2f, 14f, inv)
+        c.drawRect(8.5f, 27.5f, 119.5f, 38.5f, stroke)
+        val n = ((percent ?: 0) * 108 / 100)
+        var x = 10
+        while (x < 10 + n) { c.drawRect(x.toFloat(), 29f, (x + 3).toFloat(), 37f, fill); x += 4 }
+        val s = if (percent != null) "$percent%" else label
+        c.drawText(s, (W - textWidth(p, s)) / 2f, 56f, p)
         return b
     }
 
@@ -242,8 +259,8 @@ fun DeviceArt(screen: Bitmap, modifier: Modifier = Modifier, glow: Float = 1f) {
             r(cx - 6, cy - 6, 4, 2, Gb.Light) // блик
             // стрелки < >
             for (k in 0..3) {
-                r(cx - 22 - k, cy - k, 1, 1 + 2 * k, Gb.Light)
-                r(cx + 22 + k, cy - k, 1, 1 + 2 * k, Gb.Light)
+                r(cx - 25 + k, cy - k, 1, 1 + 2 * k, Gb.Light) // <
+                r(cx + 25 - k, cy - k, 1, 1 + 2 * k, Gb.Light) // >
             }
         }
     }

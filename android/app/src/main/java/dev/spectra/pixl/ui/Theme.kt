@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -56,7 +57,9 @@ val LocalPix = compositionLocalOf { Pix(3, 2.625f) }
 @Composable
 fun SpectraTheme(content: @Composable () -> Unit) {
     val d = LocalDensity.current
-    val pix = remember(d.density) { Pix(maxOf(2, (d.density * 1.15f).roundToInt()), d.density) }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    // на большом внутреннем экране — пиксель на 1 крупнее, чтобы не мельчить
+    val pix = remember(d.density, wide) { Pix(maxOf(2, (d.density * 1.15f).roundToInt()) + if (wide) 1 else 0, d.density) }
     val body = pix.text(1, d.fontScale)
     val big = pix.text(2, d.fontScale)
     val line1 = (body.value * 1.3f).sp
